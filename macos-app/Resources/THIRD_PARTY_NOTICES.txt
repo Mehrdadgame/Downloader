@@ -1,0 +1,10 @@
+LinkHarbor Third-Party Notices
+==============================
+
+1. unar / XADMaster (The Unarchiver command-line extractor)
+   License: GNU Lesser General Public License v2.1 (LGPL-2.1)
+   Source:  https://github.com/MacPaw/XADMaster / https://theunarchiver.com/command-line
+   Bundled as a standalone helper executable at Contents/Helpers/unar.
+
+   For Mac App Store distribution, include compliance documentation and corresponding
+   source availability notice as required by LGPL-2.1.

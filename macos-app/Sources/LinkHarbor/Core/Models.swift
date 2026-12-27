@@ -1,0 +1,347 @@
+import Foundation
+
+public enum FileCategory: String, Codable, CaseIterable, Identifiable, Sendable {
+    case videos
+    case audio
+    case images
+    case documents
+    case archives
+    case software
+    case code
+    case other
+
+    public var id: String { rawValue }
+
+    public var symbolName: String {
+        switch self {
+        case .videos: return "film.fill"
+        case .audio: return "waveform"
+        case .images: return "photo.fill"
+        case .documents: return "doc.text.fill"
+        case .archives: return "archivebox.fill"
+        case .software: return "shippingbox.fill"
+        case .code: return "chevron.left.forwardslash.chevron.right"
+        case .other: return "doc.fill"
+        }
+    }
+}
+
+public enum DownloadStatus: String, Codable, CaseIterable, Sendable {
+    case queued
+    case connecting
+    case downloading
+    case paused
+    case completed
+    case failed
+    case canceled
+
+    public var isActive: Bool {
+        self == .connecting || self == .downloading
+    }
+}
+
+public struct SegmentProgress: Codable, Identifiable, Hashable, Sendable {
+    public let index: Int
+    public let start: UInt64
+    public let end: UInt64
+    public let downloaded: UInt64
+    public let completed: Bool
+
+    public var id: Int { index }
+
+    public var length: UInt64 {
+        end >= start ? (end - start + 1) : 1
+    }
+
+    public var fraction: Double {
+        if completed { return 1.0 }
+        return min(1.0, max(0.0, Double(downloaded) / Double(length)))
+    }
+}
+
+public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let url: String
+    public let final_url: String?
+    public let source_page: String?
+    public let filename: String
+    public let save_path: String
+    public let part_path: String
+    public let category: FileCategory
+    public let content_type: String?
+    public let status: DownloadStatus
+    public let total_bytes: UInt64?
+    public let downloaded_bytes: UInt64
+    public let speed_bps: Double
+    public let eta_seconds: Double?
+    public let accepts_ranges: Bool
+    public let segments: [SegmentProgress]
+    public let error_message: String?
+    public let retries: UInt32
+    public let sha256: String?
+    public let password_hints: [String]?
+    public let extracted_path: String?
+    public let created_at: String
+    public let completed_at: String?
+
+    public var isExtractableArchive: Bool {
+        let lower = filename.lowercased()
+        if let range = lower.range(of: ".part", options: .backwards) {
+            let rest = lower[range.upperBound...]
+            if rest.hasSuffix(".rar") {
+                let num = rest.dropLast(4)
+                if !num.isEmpty && num.allSatisfy(\.isNumber) {
+                    return (Int(num) ?? 0) <= 1
+                }
+            }
+        }
+        return [".zip", ".rar", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".001"]
+            .contains(where: { lower.hasSuffix($0) })
+    }
+
+    public var progressFraction: Double {
+        if status == .completed { return 1.0 }
+        guard let total = total_bytes, total > 0 else { return 0.0 }
+        return min(1.0, max(0.0, Double(downloaded_bytes) / Double(total)))
+    }
+
+    public var hostName: String {
+        URL(string: final_url ?? url)?.host ?? ""
+    }
+}
+
+public struct ScannedLink: Codable, Identifiable, Hashable, Sendable {
+    public var id: String { url }
+    public let url: String
+    public var filename: String
+    public let extensionName: String?
+    public var category: FileCategory
+    public let link_text: String?
+    public let source_kind: String
+    public var size_bytes: UInt64?
+    public var content_type: String?
+    public var accepts_ranges: Bool?
+    public let is_duplicate: Bool
+    public let is_asset_like: Bool
+    public let from_target_section: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case url
+        case filename
+        case extensionName = "extension"
+        case category
+        case link_text
+        case source_kind
+        case size_bytes
+        case content_type
+        case accepts_ranges
+        case is_duplicate
+        case is_asset_like
+        case from_target_section
+    }
+
+    public var hostName: String {
+        URL(string: url)?.host ?? ""
+    }
+}
+
+public struct ScanOptions: Codable, Sendable {
+    public var include_page_assets: Bool
+    public var include_images: Bool
+    public var deduplicate: Bool
+    public var raw_html: String?
+    public var regex_filter: String?
+    public var categories: [FileCategory]?
+    public var user_agent: String?
+    public var timeout_seconds: UInt64?
+
+    public init(
+        include_page_assets: Bool = false,
+        include_images: Bool = false,
+        deduplicate: Bool = true,
+        raw_html: String? = nil,
+        regex_filter: String? = nil,
+        categories: [FileCategory]? = nil,
+        user_agent: String? = nil,
+        timeout_seconds: UInt64? = 25
+    ) {
+        self.include_page_assets = include_page_assets
+        self.include_images = include_images
+        self.deduplicate = deduplicate
+        self.raw_html = raw_html
+        self.regex_filter = regex_filter
+        self.categories = categories
+        self.user_agent = user_agent
+        self.timeout_seconds = timeout_seconds
+    }
+}
+
+public struct ScanResult: Codable, Sendable {
+    public let source_url: String
+    public let page_title: String?
+    public let total_found: Int
+    public let links: [ScannedLink]
+    public let warnings: [String]
+    public let requires_browser: Bool?
+    public let gate_reason: String?
+    public let target_fragment: String?
+    public let detected_passwords: [String]?
+}
+
+public struct ProbeInfo: Codable, Sendable {
+    public let url: String
+    public let final_url: String?
+    public let filename: String?
+    public let content_type: String?
+    public let total_bytes: UInt64?
+    public let accepts_ranges: Bool
+    public let status_code: UInt16?
+    public let reachable: Bool
+    public let error: String?
+}
+
+public struct EngineConfig: Codable, Equatable, Sendable {
+    public var default_download_dir: String
+    public var max_concurrent_downloads: Int
+    public var segments_per_download: Int
+    public var speed_limit_bps: UInt64
+    public var auto_categorize_folders: Bool
+    public var max_retries: UInt32
+    public var user_agent: String
+    public var verify_checksum_on_complete: Bool
+    public var start_immediately: Bool
+    public var auto_extract_archives: Bool?
+    public var delete_archive_after_extract: Bool?
+    public var default_extract_dir: String?
+    public var saved_passwords: [String]?
+
+    public static func defaultConfig(downloadDir: String) -> EngineConfig {
+        EngineConfig(
+            default_download_dir: downloadDir,
+            max_concurrent_downloads: 3,
+            segments_per_download: 4,
+            speed_limit_bps: 0,
+            auto_categorize_folders: true,
+            max_retries: 3,
+            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) LinkHarbor/1.0",
+            verify_checksum_on_complete: true,
+            start_immediately: true,
+            auto_extract_archives: false,
+            delete_archive_after_extract: false,
+            default_extract_dir: nil,
+            saved_passwords: []
+        )
+    }
+}
+
+public struct EnqueueItemInput: Codable, Sendable {
+    public let url: String
+    public let filename: String?
+    public let source_page: String?
+    public let category: FileCategory?
+    public let expected_size: UInt64?
+    public let content_type: String?
+    public let password_hints: [String]?
+}
+
+public struct ExtractRequest: Codable, Sendable {
+    public let id: String
+    public let destination_dir: String?
+    public let password: String?
+    public let delete_after: Bool?
+}
+
+public struct ExtractResult: Codable, Sendable {
+    public let success: Bool
+    public let extracted_path: String?
+    public let files_count: Int
+    public let used_password: String?
+    public let needs_password: Bool
+    public let tool_required: String?
+    public let message: String?
+}
+
+public struct EnqueueRequest: Codable, Sendable {
+    public let items: [EnqueueItemInput]
+    public let destination_dir: String?
+    public let start_paused: Bool
+    public let auto_categorize: Bool?
+}
+
+public struct EngineSnapshot: Codable, Sendable {
+    public let items: [DownloadItem]
+    public let global_speed_bps: Double
+    public let active_count: Int
+    public let queued_count: Int
+    public let paused_count: Int
+    public let completed_count: Int
+    public let failed_count: Int
+    public let total_downloaded_bytes: UInt64
+    public let config: EngineConfig
+
+    public static let empty = EngineSnapshot(
+        items: [],
+        global_speed_bps: 0,
+        active_count: 0,
+        queued_count: 0,
+        paused_count: 0,
+        completed_count: 0,
+        failed_count: 0,
+        total_downloaded_bytes: 0,
+        config: .defaultConfig(downloadDir: "")
+    )
+}
+
+public struct FfiResponse<T: Decodable>: Decodable {
+    public let ok: Bool
+    public let data: T?
+    public let error: String?
+}
+
+public enum SidebarFilter: Hashable, Identifiable {
+    case all
+    case active
+    case queued
+    case paused
+    case completed
+    case failed
+    case category(FileCategory)
+
+    public var id: String {
+        switch self {
+        case .all: return "all"
+        case .active: return "active"
+        case .queued: return "queued"
+        case .paused: return "paused"
+        case .completed: return "completed"
+        case .failed: return "failed"
+        case .category(let cat): return "cat_\(cat.rawValue)"
+        }
+    }
+}
+
+public enum ByteFormat {
+    public static func bytes(_ count: UInt64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowedUnits = [.useBytes, .useKB, .useMB, .useGB, .useTB]
+        return formatter.string(fromByteCount: Int64(min(count, UInt64(Int64.max))))
+    }
+
+    public static func speed(_ bps: Double) -> String {
+        guard bps > 1 else { return "0 KB/s" }
+        return "\(bytes(UInt64(bps)))/s"
+    }
+
+    public static func eta(_ seconds: Double?) -> String {
+        guard let s = seconds, s.isFinite, s >= 0 else { return "—" }
+        let total = Int(s.rounded())
+        if total == 0 { return "0s" }
+        let h = total / 3600
+        let m = (total % 3600) / 60
+        let sec = total % 60
+        if h > 0 { return String(format: "%dh %02dm", h, m) }
+        if m > 0 { return String(format: "%dm %02ds", m, sec) }
+        return "\(sec)s"
+    }
+}

@@ -1,0 +1,4 @@
+module CLinkHarborCore [system] {
+    header "linkharbor_core.h"
+    export *
+}

@@ -1,0 +1,79 @@
+name: LinkHarbor
+options:
+  bundleIdPrefix: com.linkharbor
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    SWIFT_VERSION: "5.9"
+    PRODUCT_BUNDLE_IDENTIFIER: com.linkharbor.app
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    DEVELOPMENT_LANGUAGE: en
+    KNOWN_REGIONS:
+      - en
+      - fa
+      - zh-Hans
+      - de
+      - fr
+
+targets:
+  LinkHarbor:
+    type: application
+    platform: macOS
+    sources:
+      - path: macos-app/Sources/LinkHarbor
+      - path: macos-app/Resources/PrivacyInfo.xcprivacy
+      - path: macos-app/Resources/THIRD_PARTY_NOTICES.txt
+      - path: macos-app/Resources/AppIcon.icns
+      - path: macos-app/Resources/en.lproj
+      - path: macos-app/Resources/fa.lproj
+      - path: macos-app/Resources/zh-Hans.lproj
+      - path: macos-app/Resources/de.lproj
+      - path: macos-app/Resources/fr.lproj
+    postBuildScripts:
+      - name: Copy & Sign Bundled unar Helper
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          HELPERS_DIR="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Helpers"
+          mkdir -p "${HELPERS_DIR}"
+          UNAR_SRC=""
+          if [ -f "/opt/homebrew/bin/unar" ]; then
+            UNAR_SRC="/opt/homebrew/bin/unar"
+          elif [ -f "/usr/local/bin/unar" ]; then
+            UNAR_SRC="/usr/local/bin/unar"
+          fi
+          if [ -n "${UNAR_SRC}" ]; then
+            cp -L "${UNAR_SRC}" "${HELPERS_DIR}/unar"
+            chmod +x "${HELPERS_DIR}/unar"
+            SIGN_ID="${EXPANDED_CODE_SIGN_IDENTITY:--}"
+            codesign --force --sign "${SIGN_ID}" \
+              --options runtime \
+              --entitlements "${PROJECT_DIR}/macos-app/Resources/Helper.entitlements" \
+              "${HELPERS_DIR}/unar"
+          fi
+    settings:
+      base:
+        INFOPLIST_FILE: macos-app/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: macos-app/Resources/LinkHarbor.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: rust-core/include/linkharbor_core.h
+        LIBRARY_SEARCH_PATHS:
+          - $(inherited)
+          - $(PROJECT_DIR)/rust-core/target/release
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -llinkharbor_core
+          - -lresolv
+          - -liconv
+          - -lc++
+          - -framework Security
+          - -framework CoreFoundation
+          - -framework SystemConfiguration
+          - -framework StoreKit
+          - -framework UserNotifications
+          - -framework WebKit

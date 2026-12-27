@@ -1,0 +1,8 @@
+.DS_Store
+dist/
+rust-core/target/
+macos-app/.build/
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+/tmp/
