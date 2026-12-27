@@ -10,8 +10,8 @@ public struct CryptoWallet: Identifiable, Sendable {
 /// Central place to customize your GitHub repository & donation links.
 /// Any empty string URL is automatically hidden in the Support window.
 public enum DonationLinks {
-    public static let githubRepo = ""       // e.g. "https://github.com/YOUR_USERNAME/LinkHarbor"
-    public static let githubSponsors = ""   // e.g. "https://github.com/sponsors/YOUR_USERNAME"
+    public static let githubRepo = "https://github.com/Mehrdadgame/Downloader"
+    public static let githubSponsors = ""   // Enable when GitHub Sponsors is active
     public static let buyMeACoffee = ""     // e.g. "https://buymeacoffee.com/YOUR_USERNAME"
     public static let koFi = ""             // e.g. "https://ko-fi.com/YOUR_USERNAME"
     public static let customIranLink = ""   // e.g. ZarinPal / Darameto / PayPing URL
