@@ -20,6 +20,14 @@
 
 ---
 
+<p align="center">
+  <img src="assets/demo.gif" width="900" alt="LinkHarbor demo: scan page, toggle file types, parallel work-stealing downloads" />
+</p>
+
+<p align="center">
+  <img src="assets/screenshot.png" width="900" alt="LinkHarbor macOS screenshot" />
+</p>
+
 ## Download Latest / دانلود آخرین نسخه
 
 - **Latest Release:** [Download `LinkHarbor-arm64.dmg` from Releases](https://github.com/Mehrdadgame/Downloader/releases/latest)
