@@ -59,16 +59,6 @@ bash scripts/make_release.sh 1.0.0
 
 ---
 
-## Donate / حمایت اختیاری
-LinkHarbor is free with **zero locked features and zero telemetry**. If it saves you time, crypto donations are warmly appreciated:
-
-| Network | Address |
-| --- | --- |
-| **Polygon** (`POL / USDT / USDC`) | `0x64540263889301A16704e671043613B48308ce4D` |
-| **Solana** (`SOL / USDC / USDT`) | `FErnPm7WKahuk4dL7WnUFvi33gzW4gaxedJnBZBhcyVs` |
-| **BNB Smart Chain** (`BEP-20`) | `0x64540263889301A16704e671043613B48308ce4D` |
-| **Base** (`ETH / USDC`) | `0x64540263889301A16704e671043613B48308ce4D` |
-
 ## License
 - LinkHarbor code is licensed under the [MIT License](LICENSE).
 - Bundled `unar` helper (`Contents/Helpers/unar`) is licensed under **LGPL-2.1** — see [THIRD_PARTY_NOTICES.txt](macos-app/Resources/THIRD_PARTY_NOTICES.txt).
