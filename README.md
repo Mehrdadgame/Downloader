@@ -11,13 +11,10 @@
 
 <p align="center">
   <a href="https://github.com/Mehrdadgame/Downloader/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Mehrdadgame/Downloader?label=macOS%20Latest&color=0D8F8C&style=for-the-badge" alt="Download Latest macOS Release" />
+    <img src="https://img.shields.io/github/v/release/Mehrdadgame/Downloader?label=Download%20Latest&color=0D8F8C&style=for-the-badge" alt="Download Latest Release (macOS & Windows)" />
   </a>
-  <a href="https://github.com/Mehrdadgame/Downloader/releases/tag/v1.2.2-win">
-    <img src="https://img.shields.io/badge/Windows-v1.2.2--win%20(Tauri%20%2B%20WebView2)-0078D4?style=for-the-badge" alt="Download Windows Release" />
-  </a>
+  <img src="https://img.shields.io/badge/macOS%20%2B%20Windows-Apple%20Silicon%20%7C%20x64-111827?style=for-the-badge" alt="macOS and Windows" />
   <img src="https://img.shields.io/badge/MCP-AI%20Agents%20Ready-7C3AED?style=for-the-badge" alt="MCP AI Agents Ready" />
-  <img src="https://img.shields.io/badge/macOS-14.0%2B%20(Apple%20Silicon)-111827?style=for-the-badge" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/License-MIT-2563EB?style=for-the-badge" alt="MIT License" />
 </p>
 
@@ -33,17 +30,17 @@
 
 ## Download Latest / دانلود آخرین نسخه
 
+Every release bundles both **macOS** and **Windows** installers in one place: **[GitHub Releases (Latest)](https://github.com/Mehrdadgame/Downloader/releases/latest)**.
+
 ### macOS (Apple Silicon, macOS 14.0+)
-- **Latest Release:** [Download `LinkHarbor-arm64.dmg` from Releases](https://github.com/Mehrdadgame/Downloader/releases/latest)
-- Drag **LinkHarbor.app** into **Applications**.
-- **First launch (macOS Gatekeeper):** Because this release is free and not notarized with a paid Apple Developer ID yet, **Right-Click → Open** on the first launch (or run `xattr -cr /Applications/LinkHarbor.app`).
-- **No external dependencies:** `unar` (`LGPL-2.1`) is bundled inside `LinkHarbor.app/Contents/Helpers/unar` with App Sandbox inheritance — nothing extra to install!
+- Download `LinkHarbor-v*-arm64.dmg` (or `.zip`) and drag **LinkHarbor.app** into **Applications**.
+- **First launch (macOS Gatekeeper):** Right-click **Open** (or run `xattr -cr /Applications/LinkHarbor.app`).
+- **No external dependencies:** `unar` (`LGPL-2.1`) and `linkharbor-mcp` are bundled inside the app.
 
 ### Windows (`x64`, Tauri v2 + WebView2)
-- **Latest Windows Release:** [Download `.exe` / `.msi` from `v1.2.2-win`](https://github.com/Mehrdadgame/Downloader/releases/tag/v1.2.2-win) *(source branch: [`windows-tauri`](https://github.com/Mehrdadgame/Downloader/tree/windows-tauri))*
-- **Recommended:** Run the `*_x64-setup.exe` installer (WebView2 is installed automatically if missing).
-- **First launch (Windows SmartScreen):** Click **More info → Run anyway** on the first run because the build is unsigned.
-- Includes bundled `linkharbor-mcp.exe` sidecar + one-click AI Connect Wizard for Antigravity, Codex CLI, Claude Desktop/Code, and Cursor.
+- Download `LinkHarbor_*_x64-setup.exe` (recommended) or `LinkHarbor_*_x64_en-US.msi` from the **same latest release**.
+- **First launch (Windows SmartScreen):** Click **More info → Run anyway** (unsigned build). WebView2 installs automatically if missing.
+- Includes bundled `linkharbor-mcp.exe` sidecar + one-click AI Connect Wizard for Antigravity, Codex CLI, Claude Desktop/Code, and Cursor. *(Build guide: [windows-app/README.md](windows-app/README.md))*
 
 ---
 

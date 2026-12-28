@@ -1,6 +1,6 @@
 [package]
 name = "linkharbor-windows"
-version = "1.2.2"
+version = "1.2.3"
 edition = "2021"
 description = "LinkHarbor native Windows download manager powered by Tauri v2 + WebView2 + Rust core"
 license = "MIT"

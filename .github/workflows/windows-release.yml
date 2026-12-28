@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - windows-tauri
-    tags:
-      - "v*-win"
   workflow_dispatch:
 
 permissions:
