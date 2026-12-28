@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="teal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkHarbor</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="icon.png" alt="LinkHarbor" class="brand-icon" />
+        <div class="brand-meta">
+          <div class="brand-name">LinkHarbor</div>
+          <div class="brand-sub">v1.2.2 • Windows MCP</div>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-label" data-i18n="downloads">Downloads</div>
+        <button class="nav-item active" data-filter="all">
+          <span class="dot dot-teal"></span>
+          <span class="nav-text" data-i18n="all">All</span>
+          <span class="badge" id="cnt-all">0</span>
+        </button>
+        <button class="nav-item" data-filter="active">
+          <span class="dot dot-blue"></span>
+          <span class="nav-text" data-i18n="active">Active</span>
+          <span class="badge" id="cnt-active"></span>
+        </button>
+        <button class="nav-item" data-filter="queued">
+          <span class="dot dot-gray"></span>
+          <span class="nav-text" data-i18n="queued">Queued</span>
+          <span class="badge" id="cnt-queued"></span>
+        </button>
+        <button class="nav-item" data-filter="paused">
+          <span class="dot dot-amber"></span>
+          <span class="nav-text" data-i18n="paused">Paused</span>
+          <span class="badge" id="cnt-paused"></span>
+        </button>
+        <button class="nav-item" data-filter="completed">
+          <span class="dot dot-green"></span>
+          <span class="nav-text" data-i18n="completed">Completed</span>
+          <span class="badge" id="cnt-completed"></span>
+        </button>
+        <button class="nav-item" data-filter="failed">
+          <span class="dot dot-red"></span>
+          <span class="nav-text" data-i18n="failed">Failed</span>
+          <span class="badge" id="cnt-failed"></span>
+        </button>
+      </div>
+
+      <div class="nav-group nav-cats">
+        <div class="nav-label" data-i18n="categories">Categories</div>
+        <button class="nav-item" data-filter="cat:videos"><span class="sq sq-rose"></span><span class="nav-text" data-i18n="catVideos">Videos</span><span class="badge" id="cnt-videos"></span></button>
+        <button class="nav-item" data-filter="cat:audio"><span class="sq sq-amber"></span><span class="nav-text" data-i18n="catAudio">Audio</span><span class="badge" id="cnt-audio"></span></button>
+        <button class="nav-item" data-filter="cat:images"><span class="sq sq-sky"></span><span class="nav-text" data-i18n="catImages">Images</span><span class="badge" id="cnt-images"></span></button>
+        <button class="nav-item" data-filter="cat:documents"><span class="sq sq-blue"></span><span class="nav-text" data-i18n="catDocuments">Documents</span><span class="badge" id="cnt-documents"></span></button>
+        <button class="nav-item" data-filter="cat:archives"><span class="sq sq-orange"></span><span class="nav-text" data-i18n="catArchives">Archives</span><span class="badge" id="cnt-archives"></span></button>
+        <button class="nav-item" data-filter="cat:software"><span class="sq sq-purple"></span><span class="nav-text" data-i18n="catSoftware">Software</span><span class="badge" id="cnt-software"></span></button>
+        <button class="nav-item" data-filter="cat:code"><span class="sq sq-green"></span><span class="nav-text" data-i18n="catCode">Code &amp; Data</span><span class="badge" id="cnt-code"></span></button>
+        <button class="nav-item" data-filter="cat:other"><span class="sq sq-slate"></span><span class="nav-text" data-i18n="catOther">Other</span><span class="badge" id="cnt-other"></span></button>
+      </div>
+
+      <div class="bw-card">
+        <div class="bw-top">
+          <span data-i18n="liveBandwidth">Live Bandwidth</span>
+          <span id="bw-limit" data-i18n="unlimited">Unlimited</span>
+        </div>
+        <div class="bw-speed" id="bw-speed">0 KB/s</div>
+        <svg id="sparkline" viewBox="0 0 200 32" preserveAspectRatio="none">
+          <path id="spark-fill" d="M0,32 L200,32 Z" />
+          <path id="spark-line" d="M0,31 L200,31" />
+        </svg>
+        <div class="bw-bottom">
+          <span data-i18n="total">Total</span>
+          <span id="bw-total">0 B</span>
+        </div>
+      </div>
+
+      <button class="donate-card" id="btn-donate">
+        <span class="donate-heart">♥</span>
+        <div class="donate-text">
+          <div class="donate-title" data-i18n="donateTitle">Free &amp; MIT • Donate</div>
+          <div class="donate-sub" data-i18n="donateSub">10×16 Turbo + AI MCP</div>
+        </div>
+      </button>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 id="view-title" data-i18n="all">All</h1>
+        <div class="search-box">
+          <span class="search-ico">⌕</span>
+          <input id="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search downloads..." />
+        </div>
+        <div class="topbar-actions">
+          <button class="btn-ai" id="btn-ai-wizard" title="AI Harness Connect Wizard">✦ <span data-i18n="aiReady">AI Ready</span></button>
+          <button class="btn-primary" id="btn-open-scan">+ <span data-i18n="scanPage">Scan Page</span></button>
+          <button class="btn-icon" id="btn-resume-all" title="Resume All">▶</button>
+          <button class="btn-icon" id="btn-pause-all" title="Pause All">❚❚</button>
+          <button class="btn-icon" id="btn-clear-done" title="Clear Completed">⌫</button>
+          <button class="btn-icon" id="btn-settings" title="Settings">⚙</button>
+          <button class="btn-icon" id="btn-toggle-insp" title="Toggle Inspector">◫</button>
+        </div>
+      </header>
+
+      <section class="queue" id="download-list"></section>
+    </main>
+
+    <aside class="inspector" id="inspector"></aside>
+  </div>
+
+  <!-- Smart Page Link Scanner Modal -->
+  <div class="modal-backdrop hidden" id="modal-scan">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 data-i18n="scannerTitle">Smart Page Link Scanner</h2>
+          <p class="muted" data-i18n="scannerSub">Paste a webpage URL (#dlbox supported), direct links, Index of /, or raw HTML.</p>
+        </div>
+        <button class="btn-icon" data-close="modal-scan">✕</button>
+      </div>
+      <div class="scan-row">
+        <input id="scan-url" type="text" placeholder="https://example.org/releases#dlbox" dir="ltr" />
+        <button class="btn-secondary" id="btn-open-browser" data-i18n="openBrowser">WebView2 Browser</button>
+        <button class="btn-primary" id="btn-run-scan" data-i18n="scanBtn">Scan</button>
+      </div>
+      <div class="scan-opts">
+        <label><input type="checkbox" id="scan-images" /> <span data-i18n="includeImages">Include images</span></label>
+        <label><input type="checkbox" id="scan-assets" /> <span data-i18n="includeAssets">Include page assets</span></label>
+        <label><span data-i18n="maxPages">Pages</span> <input type="number" id="scan-pages" min="1" max="10" value="1" class="num-sm" /></label>
+        <label class="grow"><span data-i18n="renameTemplate">Rename</span> <input type="text" id="scan-rename" placeholder="{index:02}-{name}.{ext}" dir="ltr" /></label>
+      </div>
+      <div class="scan-note hidden" id="scan-warning"></div>
+      <div class="chip-bar" id="scan-chips"></div>
+      <div class="scan-results" id="scan-results"></div>
+      <div class="modal-foot">
+        <div class="muted" id="scan-summary"></div>
+        <div class="foot-btns">
+          <button class="btn-secondary" id="btn-select-all" data-i18n="selectAll">Select All</button>
+          <button class="btn-secondary" id="btn-select-none" data-i18n="selectNone">Clear</button>
+          <button class="btn-primary" id="btn-enqueue-selected" data-i18n="downloadSelected">Download Selected</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- One-Click AI Harness Connect Wizard Modal -->
+  <div class="modal-backdrop hidden" id="modal-ai">
+    <div class="modal modal-md">
+      <div class="wizard-hero">
+        <img src="icon.png" alt="LinkHarbor" class="wizard-icon" />
+        <h2 data-i18n="wizardTitle">Connect AI Assistants</h2>
+        <p class="muted" data-i18n="wizardSub">Choose which AI harnesses can scan pages, download files, verify SHA-256, and extract archives via LinkHarbor. A .bak backup is saved automatically.</p>
+      </div>
+      <div class="harness-list" id="harness-list"></div>
+      <div class="security-note" data-i18n="aiSecurityNote">Local-only 127.0.0.1 loopback with a random 256-bit Bearer token. System directories and hidden home folders (~/.ssh, C:\Windows) are blocked.</div>
+      <div class="modal-foot center">
+        <button class="btn-secondary" id="btn-ai-skip" data-i18n="skipForNow">Skip for now</button>
+        <button class="btn-primary" id="btn-ai-done" data-i18n="done">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="modal-settings">
+    <div class="modal modal-md">
+      <div class="modal-head">
+        <h2 data-i18n="settingsTitle">Settings</h2>
+        <button class="btn-icon" data-close="modal-settings">✕</button>
+      </div>
+      <div class="settings-grid">
+        <label class="field-full"><span data-i18n="downloadFolder">Download Folder</span>
+          <div class="inline-row">
+            <input id="cfg-dir" type="text" dir="ltr" />
+            <button class="btn-secondary" id="btn-pick-dir" data-i18n="browse">Browse</button>
+          </div>
+        </label>
+        <label><span data-i18n="maxConcurrent">Max Concurrent (1–10)</span><input id="cfg-concurrent" type="number" min="1" max="10" /></label>
+        <label><span data-i18n="segmentsPerFile">Connections / File (1–16)</span><input id="cfg-segments" type="number" min="1" max="16" /></label>
+        <label><span data-i18n="speedLimit">Speed Limit (KB/s, 0 = ∞)</span><input id="cfg-speed" type="number" min="0" /></label>
+        <label><span data-i18n="proxyUrl">Proxy (HTTP / SOCKS5)</span><input id="cfg-proxy" type="text" placeholder="socks5://127.0.0.1:1080" dir="ltr" /></label>
+        <label><span data-i18n="language">Language</span>
+          <select id="pref-lang">
+            <option value="en">English</option>
+            <option value="fa">فارسی (RTL)</option>
+            <option value="zh">简体中文</option>
+            <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
+          </select>
+        </label>
+        <label><span data-i18n="appearance">Appearance</span>
+          <select id="pref-theme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="system">System</option>
+          </select>
+        </label>
+        <label class="field-full"><span data-i18n="accentTheme">Accent Theme</span>
+          <div class="accent-row" id="accent-row">
+            <button class="accent-dot" data-accent-pick="teal" style="background:#14b8a6"></button>
+            <button class="accent-dot" data-accent-pick="indigo" style="background:#6366f1"></button>
+            <button class="accent-dot" data-accent-pick="ocean" style="background:#0ea5e9"></button>
+            <button class="accent-dot" data-accent-pick="rose" style="background:#f43f5e"></button>
+            <button class="accent-dot" data-accent-pick="amber" style="background:#f59e0b"></button>
+          </div>
+        </label>
+        <label class="check-row"><input id="cfg-categorize" type="checkbox" /> <span data-i18n="autoCategorize">Auto-categorize folders</span></label>
+        <label class="check-row"><input id="cfg-autoextract" type="checkbox" /> <span data-i18n="autoExtract">Auto-extract archives</span></label>
+        <label class="check-row"><input id="cfg-checksum" type="checkbox" /> <span data-i18n="verifyChecksum">Verify SHA-256 on complete</span></label>
+        <label class="check-row"><input id="cfg-bridge" type="checkbox" /> <span data-i18n="enableMCP">Enable AI / MCP local bridge</span></label>
+        <label class="field-full"><span data-i18n="savedPasswords">Saved Archive Passwords (one per line)</span>
+          <textarea id="cfg-passwords" rows="2" placeholder="site.example"></textarea>
+        </label>
+      </div>
+      <div class="mcp-snippet-box">
+        <div class="inline-between">
+          <strong data-i18n="mcpQuickConfig">AI / MCP Manual Config</strong>
+          <div class="foot-btns">
+            <button class="btn-secondary btn-sm" id="btn-open-wizard-from-settings" data-i18n="openWizardBtn">Connect Wizard</button>
+            <button class="btn-secondary btn-sm" id="btn-copy-json">Copy JSON</button>
+            <button class="btn-secondary btn-sm" id="btn-copy-toml">Copy TOML</button>
+          </div>
+        </div>
+        <pre id="mcp-snippet-path" dir="ltr"></pre>
+      </div>
+      <div class="modal-foot">
+        <span class="muted">LinkHarbor Windows (Tauri v2 + WebView2)</span>
+        <button class="btn-primary" id="btn-save-settings" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Refresh Expired Link Modal -->
+  <div class="modal-backdrop hidden" id="modal-refresh">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 data-i18n="refreshTitle">Refresh Expired Link</h2>
+        <button class="btn-icon" data-close="modal-refresh">✕</button>
+      </div>
+      <p class="muted" data-i18n="refreshSub">Paste a fresh URL for the same file to resume without losing downloaded bytes.</p>
+      <input id="refresh-url-input" type="text" placeholder="https://..." dir="ltr" />
+      <div class="modal-foot">
+        <button class="btn-secondary" data-close="modal-refresh" data-i18n="cancel">Cancel</button>
+        <button class="btn-primary" id="btn-confirm-refresh" data-i18n="resumeBtn">Resume</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Donate Modal -->
+  <div class="modal-backdrop hidden" id="modal-donate">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 data-i18n="donateModalTitle">Support LinkHarbor</h2>
+        <button class="btn-icon" data-close="modal-donate">✕</button>
+      </div>
+      <p class="muted" data-i18n="donateModalSub">LinkHarbor is 100% free and MIT-licensed. If it saves you time, you can support development via crypto:</p>
+      <div class="wallet-list">
+        <div class="wallet-row"><span>Polygon / BNB / Base</span><button class="btn-secondary btn-sm" data-copy="0x64540263889301A16704e671043613B48308ce4D">Copy</button><code>0x64540263889301A16704e671043613B48308ce4D</code></div>
+        <div class="wallet-row"><span>Solana</span><button class="btn-secondary btn-sm" data-copy="FErnPm7WKahuk4dL7WnUFvi33gzW4gaxedJnBZBhcyVs">Copy</button><code>FErnPm7WKahuk4dL7WnUFvi33gzW4gaxedJnBZBhcyVs</code></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" id="btn-open-github">GitHub Repo</button>
+        <button class="btn-primary" data-close="modal-donate" data-i18n="done">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

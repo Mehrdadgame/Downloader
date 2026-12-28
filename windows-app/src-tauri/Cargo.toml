@@ -1,0 +1,27 @@
+[package]
+name = "linkharbor-windows"
+version = "1.2.2"
+edition = "2021"
+description = "LinkHarbor native Windows download manager powered by Tauri v2 + WebView2 + Rust core"
+license = "MIT"
+
+[lib]
+name = "linkharbor_windows_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+linkharbor-core = { path = "../../rust-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+rfd = "0.15"
+url = "2.5"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

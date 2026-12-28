@@ -386,8 +386,20 @@ fn unpack_tar<R: io::Read>(mut archive: Archive<R>, target_dir: &Path) -> Extrac
     }
 }
 
+fn prepare_hidden_cmd(bin: &Path) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(bin);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
 /// Optional external extractor for RAR / 7Z / TAR.BZ2 / TAR.XZ using safe argv arrays (no shell).
-/// Supports `unar`, `7zz`, `7z`, `unrar`, and macOS built-in `/usr/bin/bsdtar` (for unencrypted archives).
+/// Supports `unar`, `7zz`, `7z`, `unrar`, macOS `/usr/bin/bsdtar`, and Windows `tar.exe`.
 fn extract_with_available_tool(
     archive_path: &Path,
     target_dir: &Path,
@@ -405,7 +417,7 @@ fn extract_with_available_tool(
         for pw in attempts {
             let _ = fs::remove_dir_all(target_dir);
             let _ = fs::create_dir_all(target_dir);
-            let mut cmd = Command::new(&bin);
+            let mut cmd = prepare_hidden_cmd(&bin);
             cmd.arg("-force-overwrite")
                 .arg("-no-directory")
                 .arg("-quiet")
@@ -472,7 +484,7 @@ fn extract_with_available_tool(
         for pw in attempts {
             let _ = fs::remove_dir_all(target_dir);
             let _ = fs::create_dir_all(target_dir);
-            let mut cmd = Command::new(&bin);
+            let mut cmd = prepare_hidden_cmd(&bin);
             cmd.arg("x").arg("-y").arg(format!("-o{}", target_dir.display()));
             if let Some(p) = pw {
                 cmd.arg(format!("-p{}", p));
@@ -501,7 +513,7 @@ fn extract_with_available_tool(
         for pw in attempts {
             let _ = fs::remove_dir_all(target_dir);
             let _ = fs::create_dir_all(target_dir);
-            let mut cmd = Command::new(&bin);
+            let mut cmd = prepare_hidden_cmd(&bin);
             cmd.arg("x").arg("-o+");
             if let Some(p) = pw {
                 cmd.arg(format!("-p{}", p));
@@ -518,9 +530,13 @@ fn extract_with_available_tool(
         return needs_pw();
     }
 
-    // 4. Fallback to macOS built-in `/usr/bin/bsdtar` (handles unencrypted tar.bz2, tar.xz, 7z, basic rar)
-    if Path::new("/usr/bin/bsdtar").exists() {
-        let out = Command::new("/usr/bin/bsdtar")
+    // 4. Fallback to built-in `bsdtar` (macOS) or `tar.exe` (Windows 10/11) for unencrypted archives
+    let bsdtar_candidates = [
+        PathBuf::from("/usr/bin/bsdtar"),
+        PathBuf::from(r"C:\Windows\System32\tar.exe"),
+    ];
+    if let Some(bsdtar) = bsdtar_candidates.iter().find(|p| p.exists()) {
+        let out = prepare_hidden_cmd(bsdtar)
             .arg("-xf")
             .arg(archive_path)
             .arg("-C")
@@ -539,9 +555,9 @@ fn extract_with_available_tool(
                     files_count: 0,
                     used_password: None,
                     needs_password: true,
-                    tool_required: Some("unar / 7zz".to_string()),
+                    tool_required: Some("unar / 7z".to_string()),
                     message: Some(
-                        "Encrypted RAR/7z archives require `unar` or `7zz` on this Mac (e.g. `brew install unar`)."
+                        "Encrypted RAR/7z archives require `unar` or `7-Zip` (`7z`) installed."
                             .to_string(),
                     ),
                 };
@@ -555,31 +571,71 @@ fn extract_with_available_tool(
         files_count: 0,
         used_password: None,
         needs_password: false,
-        tool_required: Some("unar / 7zz".to_string()),
+        tool_required: Some("unar / 7z".to_string()),
         message: Some(
-            "RAR/7z extraction requires `unar` or `7zz` (install with `brew install unar`). ZIP and TAR.GZ are built-in."
+            "RAR/7z extraction requires `unar` or `7-Zip` (`7z`). ZIP and TAR.GZ are built-in."
                 .to_string(),
         ),
     }
 }
 
 fn find_tool(name: &str) -> Option<PathBuf> {
-    // 1. Check bundled sandbox-compatible helper at Contents/Helpers/<name> first!
+    let exe_name = if cfg!(target_os = "windows") {
+        format!("{}.exe", name)
+    } else {
+        name.to_string()
+    };
+
+    // 1. Check bundled helpers (macOS `Contents/Helpers/<name>`, Windows beside exe or `resources/`)
     if let Ok(exe) = std::env::current_exe() {
-        if let Some(macos_dir) = exe.parent() {
-            if let Some(contents_dir) = macos_dir.parent() {
-                let bundled = contents_dir.join("Helpers").join(name);
+        if let Some(dir) = exe.parent() {
+            let beside = dir.join(&exe_name);
+            if beside.exists() {
+                return Some(beside);
+            }
+            let res_dir = dir.join("resources").join(&exe_name);
+            if res_dir.exists() {
+                return Some(res_dir);
+            }
+            if let Some(contents_dir) = dir.parent() {
+                let bundled = contents_dir.join("Helpers").join(&exe_name);
                 if bundled.exists() {
                     return Some(bundled);
                 }
             }
         }
     }
-    // 2. Fallback to standard Homebrew / system paths (for CLI tests or unsandboxed dev runs)
-    for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
-        let p = Path::new(dir).join(name);
-        if p.exists() {
-            return Some(p);
+
+    // 2. Fallback to platform standard install paths
+    #[cfg(target_os = "windows")]
+    {
+        let win_dirs = [
+            r"C:\Program Files\7-Zip",
+            r"C:\Program Files (x86)\7-Zip",
+            r"C:\Program Files\WinRAR",
+        ];
+        for dir in win_dirs {
+            let p = Path::new(dir).join(&exe_name);
+            if p.exists() {
+                return Some(p);
+            }
+        }
+        if let Ok(path_var) = std::env::var("PATH") {
+            for entry in std::env::split_paths(&path_var) {
+                let p = entry.join(&exe_name);
+                if p.exists() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
+            let p = Path::new(dir).join(&exe_name);
+            if p.exists() {
+                return Some(p);
+            }
         }
     }
     None

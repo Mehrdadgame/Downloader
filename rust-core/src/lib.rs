@@ -25,6 +25,28 @@ pub struct EngineHandle {
     bridge_task: Option<tokio::task::JoinHandle<()>>,
 }
 
+impl EngineHandle {
+    pub fn manager(&self) -> Arc<DownloadManager> {
+        Arc::clone(&self.manager)
+    }
+
+    pub fn runtime_handle(&self) -> &tokio::runtime::Handle {
+        self.runtime.handle()
+    }
+
+    pub fn state_dir(&self) -> &std::path::Path {
+        &self.state_dir
+    }
+
+    pub fn shutdown_sync(&self) {
+        if let Some(ref task) = self.bridge_task {
+            task.abort();
+        }
+        mcp_bridge::remove_bridge_info(&self.state_dir);
+        self.runtime.block_on(self.manager.shutdown());
+    }
+}
+
 pub fn build_http_client(proxy_url: Option<&str>) -> Result<Client, String> {
     let mut builder = Client::builder()
         .redirect(reqwest::redirect::Policy::limited(12))
