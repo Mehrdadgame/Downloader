@@ -83,6 +83,8 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
     public let extracted_path: String?
     public let cookies: String?
     public let referer: String?
+    public let expected_sha256: String?
+    public let source_label: String?
     public let created_at: String
     public let completed_at: String?
 
@@ -251,6 +253,9 @@ public struct EngineConfig: Codable, Equatable, Sendable {
     public var default_extract_dir: String?
     public var saved_passwords: [String]?
     public var proxy_url: String?
+    public var ai_bridge_enabled: Bool?
+    public var ai_bridge_port: Int?
+    public var ai_bridge_token: String?
 
     public static func defaultConfig(downloadDir: String) -> EngineConfig {
         EngineConfig(
@@ -260,14 +265,17 @@ public struct EngineConfig: Codable, Equatable, Sendable {
             speed_limit_bps: 0,
             auto_categorize_folders: true,
             max_retries: 3,
-            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) LinkHarbor/1.1",
+            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) LinkHarbor/1.2",
             verify_checksum_on_complete: true,
             start_immediately: true,
             auto_extract_archives: false,
             delete_archive_after_extract: false,
             default_extract_dir: nil,
             saved_passwords: [],
-            proxy_url: nil
+            proxy_url: nil,
+            ai_bridge_enabled: true,
+            ai_bridge_port: 47621,
+            ai_bridge_token: nil
         )
     }
 }

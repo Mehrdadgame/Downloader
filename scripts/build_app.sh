@@ -11,7 +11,7 @@ RES_DIR="$CONTENTS_DIR/Resources"
 echo "1) Syncing C FFI header..."
 cp "$ROOT_DIR/rust-core/include/linkharbor_core.h" "$ROOT_DIR/macos-app/CLangBridge/linkharbor_core.h"
 
-echo "2) Building Rust core engine (release, macOS 14.0+ target)..."
+echo "2) Building Rust core engine & MCP server (release, macOS 14.0+ target)..."
 MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --offline --release --manifest-path "$ROOT_DIR/rust-core/Cargo.toml"
 
 echo "3) Ensuring macOS AppIcon.icns..."
@@ -87,6 +87,13 @@ if [[ -n "$UNAR_SRC" ]]; then
   chmod +x "$HELPERS_DIR/unar"
 fi
 
+MCP_BIN="$ROOT_DIR/rust-core/target/release/linkharbor-mcp"
+if [[ -f "$MCP_BIN" ]]; then
+  echo "   Bundling linkharbor-mcp helper..."
+  cp "$MCP_BIN" "$HELPERS_DIR/linkharbor-mcp"
+  chmod +x "$HELPERS_DIR/linkharbor-mcp"
+fi
+
 cp "$ROOT_DIR/macos-app/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
 cp "$ROOT_DIR/macos-app/Resources/PrivacyInfo.xcprivacy" "$RES_DIR/PrivacyInfo.xcprivacy"
 cp "$ROOT_DIR/macos-app/Resources/THIRD_PARTY_NOTICES.txt" "$RES_DIR/THIRD_PARTY_NOTICES.txt"
@@ -98,12 +105,16 @@ cp "$ROOT_DIR/macos-app/Resources/de.lproj/Localizable.strings" "$RES_DIR/de.lpr
 cp "$ROOT_DIR/macos-app/Resources/fr.lproj/Localizable.strings" "$RES_DIR/fr.lproj/Localizable.strings"
 printf "APPL????" > "$CONTENTS_DIR/PkgInfo"
 
-echo "6) Signing helper (sandbox inherit) and app bundle (App Sandbox)..."
-# Sign helper FIRST with inherit entitlements (do NOT use --deep on outer bundle or it overwrites inherit!)
+echo "6) Signing helpers and app bundle (App Sandbox)..."
+# Sign `unar` with sandbox-inherit (launched by LinkHarbor.app).
+# Sign `linkharbor-mcp` standalone (launched directly over stdio by Claude / Antigravity / Codex).
 if [[ -f "$HELPERS_DIR/unar" ]]; then
   codesign --force --sign - \
     --entitlements "$ROOT_DIR/macos-app/Resources/Helper.entitlements" \
     "$HELPERS_DIR/unar"
+fi
+if [[ -f "$HELPERS_DIR/linkharbor-mcp" ]]; then
+  codesign --force --sign - "$HELPERS_DIR/linkharbor-mcp"
 fi
 codesign --force --sign - \
   --entitlements "$ROOT_DIR/macos-app/Resources/LinkHarbor.entitlements" \

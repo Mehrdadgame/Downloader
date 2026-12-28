@@ -1,5 +1,6 @@
 pub mod archiver;
 pub mod downloader;
+pub mod mcp_bridge;
 pub mod models;
 pub mod prober;
 pub mod scraper;
@@ -20,6 +21,8 @@ use tokio::runtime::Runtime;
 pub struct EngineHandle {
     runtime: Runtime,
     manager: Arc<DownloadManager>,
+    state_dir: PathBuf,
+    bridge_task: Option<tokio::task::JoinHandle<()>>,
 }
 
 pub fn build_http_client(proxy_url: Option<&str>) -> Result<Client, String> {
@@ -75,13 +78,47 @@ pub fn create_engine(state_dir: PathBuf, config: Option<EngineConfig>) -> Result
         default_extract_dir: None,
         saved_passwords: Vec::new(),
         proxy_url: None,
+        ai_bridge_enabled: true,
+        ai_bridge_port: 47621,
+        ai_bridge_token: String::new(),
     });
     fallback.sanitize();
-    let loaded_proxy = store.load(fallback.clone()).config.proxy_url;
+    let loaded_state = store.load(fallback.clone());
+    let loaded_proxy = loaded_state.config.proxy_url.clone();
     let client = build_http_client(loaded_proxy.as_deref())
         .or_else(|_| build_http_client(None))?;
     let manager = DownloadManager::new(client, store, fallback, runtime.handle());
-    Ok(EngineHandle { runtime, manager })
+
+    // Ensure a cryptographically random 256-bit local token exists for AI / MCP bridge auth
+    let mut active_cfg = runtime.block_on(manager.config());
+    if active_cfg.ai_bridge_token.trim().len() < 16 {
+        active_cfg.ai_bridge_token = format!(
+            "{}{}",
+            uuid::Uuid::new_v4().simple(),
+            uuid::Uuid::new_v4().simple()
+        );
+        let _ = runtime.block_on(manager.update_config(active_cfg.clone()));
+    }
+
+    let bridge_task = if active_cfg.ai_bridge_enabled {
+        Some(mcp_bridge::spawn_local_bridge(
+            Arc::clone(&manager),
+            state_dir.clone(),
+            active_cfg.ai_bridge_port,
+            active_cfg.ai_bridge_token.clone(),
+            runtime.handle(),
+        ))
+    } else {
+        mcp_bridge::remove_bridge_info(&state_dir);
+        None
+    };
+
+    Ok(EngineHandle {
+        runtime,
+        manager,
+        state_dir,
+        bridge_task,
+    })
 }
 
 fn to_json_cstr<T: Serialize>(resp: FfiResponse<T>) -> *mut c_char {
@@ -146,6 +183,10 @@ pub extern "C" fn lh_engine_free(handle: *mut EngineHandle) {
     }
     let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
         let engine = Box::from_raw(handle);
+        if let Some(ref task) = engine.bridge_task {
+            task.abort();
+        }
+        mcp_bridge::remove_bridge_info(&engine.state_dir);
         engine.runtime.block_on(engine.manager.shutdown());
         drop(engine);
     }));
@@ -447,6 +488,7 @@ pub extern "C" fn lh_export_history(
 #[no_mangle]
 pub extern "C" fn lh_shutdown(handle: *mut EngineHandle) -> *mut c_char {
     with_handle(handle, |engine| {
+        mcp_bridge::remove_bridge_info(&engine.state_dir);
         engine.runtime.block_on(engine.manager.shutdown());
         to_json_cstr(FfiResponse::ok(true))
     })

@@ -81,6 +81,10 @@ pub struct DownloadItem {
     pub referer: Option<String>,
     #[serde(default)]
     pub custom_headers: Option<std::collections::HashMap<String, String>>,
+    #[serde(default)]
+    pub expected_sha256: Option<String>,
+    #[serde(default)]
+    pub source_label: Option<String>,
     pub created_at: DateTime<Utc>,
     pub completed_at: Option<DateTime<Utc>>,
 }
@@ -213,6 +217,16 @@ pub struct EngineConfig {
     pub saved_passwords: Vec<String>,
     #[serde(default)]
     pub proxy_url: Option<String>,
+    #[serde(default = "default_true")]
+    pub ai_bridge_enabled: bool,
+    #[serde(default = "default_bridge_port")]
+    pub ai_bridge_port: u16,
+    #[serde(default)]
+    pub ai_bridge_token: String,
+}
+
+fn default_bridge_port() -> u16 {
+    47621
 }
 
 fn default_max_concurrent() -> usize {
@@ -260,6 +274,10 @@ pub struct EnqueueItemInput {
     pub referer: Option<String>,
     #[serde(default)]
     pub custom_headers: Option<std::collections::HashMap<String, String>>,
+    #[serde(default)]
+    pub expected_sha256: Option<String>,
+    #[serde(default)]
+    pub source_label: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

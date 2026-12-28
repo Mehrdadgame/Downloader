@@ -298,6 +298,15 @@ public struct DownloadRowView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
 
+                    if item.source_label == "AI" {
+                        Label("AI", systemImage: "sparkles")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.purple)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Color.purple.opacity(0.14), in: Capsule())
+                    }
+
                     if item.segments.count > 1 {
                         Label("\(item.segments.count)×", systemImage: "bolt.fill")
                             .font(.system(size: 9.5, weight: .bold).monospacedDigit())

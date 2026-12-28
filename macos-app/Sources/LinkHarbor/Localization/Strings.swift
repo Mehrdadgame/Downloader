@@ -547,6 +547,32 @@ public struct L10n: Sendable {
     }
     public var copyExtensionPath: String { t("Reveal Extension Folder", "نمایش پوشه افزونه", "打开扩展文件夹", "Erweiterungsordner öffnen", "Afficher l'extension") }
 
+    // v1.2.0 AI / MCP Integration
+    public var tabAI: String { "AI / MCP" }
+    public var aiTitle: String { t("Connect AI Agents (MCP)", "اتصال ایجنت‌های هوش مصنوعی (MCP)", "连接 AI 智能体 (MCP)", "KI-Agenten verbinden (MCP)", "Connecter des agents IA (MCP)") }
+    public var aiSubtitle: String {
+        t(
+            "Let Antigravity, Claude Code / Desktop, Codex CLI, or Cursor scan pages, download files, verify SHA-256, and extract archives.",
+            "به Antigravity، Claude، Codex و Cursor اجازه دهید صفحات را اسکن، فایل‌ها را دانلود، با SHA-256 بررسی و اکسترکت کنند.",
+            "让 Antigravity、Claude、Codex 或 Cursor 直接扫描网页、下载文件、校验 SHA-256 并解压归档。",
+            "Ermögliche Antigravity, Claude, Codex oder Cursor direktes Scannen, Laden, Prüfen und Entpacken.",
+            "Permettez à Antigravity, Claude, Codex ou Cursor d'analyser, télécharger, vérifier et extraire."
+        )
+    }
+    public var aiBridgeToggle: String { t("Enable live local bridge (127.0.0.1 + Bearer Token)", "فعال‌سازی پل زنده محلی (127.0.0.1 + توکن)", "启用本地实时桥接（127.0.0.1 + 令牌）", "Lokale Live-Bridge aktivieren", "Activer le pont local en direct") }
+    public var aiSecurityNote: String {
+        t(
+            "Local-only loopback with a random 256-bit token. System and hidden directories (~/.ssh, /etc, /System) are blocked.",
+            "فقط روی دستگاه محلی با توکن تصادفی ۲۵۶ بیتی. مسیرهای حساس سیستم (~/.ssh، /etc، /System) مسدود هستند.",
+            "仅限本机回环并受 256 位随机令牌保护，禁止写入系统与隐藏目录（~/.ssh、/etc）。",
+            "Nur lokal mit 256-Bit-Token. System- und versteckte Ordner sind gesperrt.",
+            "Local uniquement avec jeton 256 bits. Dossiers système et cachés bloqués."
+        )
+    }
+    public var aiRestartNote: String {
+        t("Restart LinkHarbor after toggling the bridge.", "پس از تغییر وضعیت پل، برنامه را دوباره باز کنید.", "切换桥接开关后请重启 LinkHarbor。", "Nach dem Umschalten LinkHarbor neu starten.", "Redémarrez LinkHarbor après modification.")
+    }
+
     public var debugProToggle: String {
         t("Debug Preview: Simulate Pro License", "پیش‌نمایش توسعه‌دهنده: شبیه‌سازی لایسنس Pro", "调试预览：模拟专业版授权", "Debug-Vorschau: Pro simulieren", "Aperçu Debug : simuler Pro")
     }

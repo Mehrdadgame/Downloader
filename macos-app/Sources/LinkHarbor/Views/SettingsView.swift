@@ -19,11 +19,14 @@ public struct SettingsView: View {
             engineTab
                 .tabItem { Label(s.tabDownloads, systemImage: "bolt.horizontal") }
 
+            aiTab
+                .tabItem { Label(s.tabAI, systemImage: "sparkles") }
+
             proTab
                 .tabItem { Label(s.tabPro, systemImage: "heart") }
         }
         .padding(18)
-        .frame(width: 580, height: 500)
+        .frame(width: 620, height: 530)
         .tint(state.accentTheme.primaryColor)
         .preferredColorScheme(state.appearanceMode.colorScheme)
         .environment(\.locale, s.locale)
@@ -289,6 +292,90 @@ public struct SettingsView: View {
                             .controlSize(.small)
                     }
                 }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var mcpBinaryPath: String {
+        if let res = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/linkharbor-mcp") as URL?,
+           FileManager.default.fileExists(atPath: res.path) {
+            return res.path
+        }
+        return "/Applications/LinkHarbor.app/Contents/Helpers/linkharbor-mcp"
+    }
+
+    private var aiTab: some View {
+        let bin = mcpBinaryPath
+        let jsonConfig = """
+        {
+          "mcpServers": {
+            "linkharbor": {
+              "command": "\(bin)",
+              "args": []
+            }
+          }
+        }
+        """
+        let claudeCmd = "claude mcp add linkharbor -- \"\(bin)\""
+        let codexToml = """
+        [mcp_servers.linkharbor]
+        command = "\(bin)"
+        args = []
+        """
+
+        return Form {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(s.aiTitle)
+                        .font(.headline)
+                    Text(s.aiSubtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Toggle(s.aiBridgeToggle, isOn: Binding(
+                    get: { state.snapshot.config.ai_bridge_enabled ?? true },
+                    set: { val in
+                        state.updateConfig { $0.ai_bridge_enabled = val }
+                        state.showToast(s.aiRestartNote)
+                    }
+                ))
+
+                HStack {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle((state.snapshot.config.ai_bridge_enabled ?? true) ? .green : .secondary)
+                    Text("127.0.0.1:\(state.snapshot.config.ai_bridge_port ?? 47621)  •  \(bin)")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+            }
+
+            Section("One-Click Setup") {
+                HStack(spacing: 8) {
+                    Button("Copy Antigravity / Claude JSON") {
+                        state.copyToClipboard(jsonConfig, feedback: s.copiedToast)
+                    }
+                    Button("Copy Claude Code CLI") {
+                        state.copyToClipboard(claudeCmd, feedback: s.copiedToast)
+                    }
+                    Button("Copy Codex TOML") {
+                        state.copyToClipboard(codexToml, feedback: s.copiedToast)
+                    }
+                }
+                .controlSize(.small)
+
+                Text("Tools: download_and_wait • smart_scan_and_download • scan_page • probe_links • enqueue_downloads • list_downloads • control_download • extract_archive • verify_sha256")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .environment(\.layoutDirection, .leftToRight)
+
+                Text(s.aiSecurityNote)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
             }
         }
         .formStyle(.grouped)

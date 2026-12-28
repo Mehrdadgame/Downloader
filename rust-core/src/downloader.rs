@@ -315,6 +315,8 @@ impl DownloadManager {
                     cookies: input.cookies.clone(),
                     referer: input.referer.clone().or_else(|| input.source_page.clone()),
                     custom_headers: input.custom_headers.clone(),
+                    expected_sha256: input.expected_sha256.clone(),
+                    source_label: input.source_label.clone(),
                     created_at: Utc::now(),
                     completed_at: None,
                 };

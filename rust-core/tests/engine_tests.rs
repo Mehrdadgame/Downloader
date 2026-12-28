@@ -227,6 +227,9 @@ fn end_to_end_scan_and_segmented_download_integrity() {
         default_extract_dir: None,
         saved_passwords: Vec::new(),
         proxy_url: None,
+        ai_bridge_enabled: false,
+        ai_bridge_port: 47621,
+        ai_bridge_token: String::new(),
     };
 
     let rt = tokio::runtime::Runtime::new().expect("rt");
@@ -268,6 +271,9 @@ fn end_to_end_scan_and_segmented_download_integrity() {
         default_extract_dir: None,
         saved_passwords: Vec::new(),
         proxy_url: None,
+        ai_bridge_enabled: false,
+        ai_bridge_port: 47621,
+        ai_bridge_token: String::new(),
     })
     .unwrap();
     let cfg_c = std::ffi::CString::new(cfg_json).unwrap();
@@ -287,6 +293,8 @@ fn end_to_end_scan_and_segmented_download_integrity() {
             cookies: None,
             referer: None,
             custom_headers: None,
+            expected_sha256: None,
+            source_label: None,
         }],
         destination_dir: None,
         start_paused: false,
@@ -427,6 +435,9 @@ fn dynamic_work_stealing_large_file_integrity() {
         default_extract_dir: None,
         saved_passwords: Vec::new(),
         proxy_url: None,
+        ai_bridge_enabled: false,
+        ai_bridge_port: 47621,
+        ai_bridge_token: String::new(),
     }).unwrap();
     let cfg_c = std::ffi::CString::new(cfg_json).unwrap();
     let handle = linkharbor_core::lh_engine_new(state_c.as_ptr(), cfg_c.as_ptr());
@@ -444,6 +455,8 @@ fn dynamic_work_stealing_large_file_integrity() {
             cookies: None,
             referer: None,
             custom_headers: None,
+            expected_sha256: None,
+            source_label: None,
         }],
         destination_dir: None,
         start_paused: false,
@@ -563,4 +576,69 @@ fn detects_index_of_and_pagination_urls() {
     let nexts = scraper::discover_pagination_urls(page_html, &list_base, Some("files.example.org"));
     assert_eq!(nexts.len(), 1);
     assert_eq!(nexts[0].as_str(), "https://files.example.org/list?page=2");
+}
+
+#[test]
+fn mcp_path_safety_and_authenticated_bridge() {
+    use linkharbor_core::mcp_bridge;
+    assert!(mcp_bridge::validate_safe_destination("/etc/passwd", "/tmp").is_err());
+    assert!(mcp_bridge::validate_safe_destination("/tmp/../etc", "/tmp").is_err());
+    assert!(mcp_bridge::validate_safe_destination("~/.ssh/id_rsa", "/tmp").is_err());
+    assert!(mcp_bridge::validate_safe_destination("/tmp/lh_safe_test", "/tmp").is_ok());
+    assert!(mcp_bridge::secure_eq("abc123", "abc123"));
+    assert!(!mcp_bridge::secure_eq("abc123", "abc124"));
+
+    // Start engine with live AI/MCP bridge enabled on ephemeral port 0
+    let temp = TempDir::new().expect("tempdir");
+    let state_dir = temp.path().join("state");
+    let cfg = EngineConfig {
+        default_download_dir: temp.path().join("dl").to_string_lossy().to_string(),
+        max_concurrent_downloads: 2,
+        segments_per_download: 2,
+        speed_limit_bps: 0,
+        auto_categorize_folders: true,
+        max_retries: 1,
+        user_agent: "LinkHarborTest/1.2".to_string(),
+        verify_checksum_on_complete: true,
+        start_immediately: true,
+        auto_extract_archives: false,
+        delete_archive_after_extract: false,
+        default_extract_dir: None,
+        saved_passwords: Vec::new(),
+        proxy_url: None,
+        ai_bridge_enabled: true,
+        ai_bridge_port: 0,
+        ai_bridge_token: "test_secret_token_1234567890".to_string(),
+    };
+    let engine = create_engine(state_dir.clone(), Some(cfg)).expect("create engine");
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    let info_bytes = std::fs::read(state_dir.join(mcp_bridge::BRIDGE_INFO_FILE)).expect("bridge info");
+    let info: mcp_bridge::BridgeInfo = serde_json::from_slice(&info_bytes).expect("parse info");
+
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let client = reqwest::Client::new();
+    let url = format!("http://{}:{}/mcp/call", info.host, info.port);
+
+    // 1. Missing/wrong token must return 401
+    let unauth = rt
+        .block_on(client.post(&url).header("Authorization", "Bearer wrong").json(&serde_json::json!({"name":"list_downloads","arguments":{}})).send())
+        .unwrap();
+    assert_eq!(unauth.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+    // 2. Valid token returns tool result cleanly
+    let ok_resp: serde_json::Value = rt.block_on(async {
+        client
+            .post(&url)
+            .header("Authorization", format!("Bearer {}", info.token))
+            .json(&serde_json::json!({"name":"list_downloads","arguments":{"status":"all"}}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap()
+    });
+    assert_eq!(ok_resp["ok"], true);
+    assert_eq!(ok_resp["data"]["items"].as_array().unwrap().len(), 0);
+    drop(engine);
 }
