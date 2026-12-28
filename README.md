@@ -5,14 +5,15 @@
 <h1 align="center">LinkHarbor</h1>
 
 <p align="center">
-  Fast, <strong>100% free</strong> native macOS download manager powered by <strong>SwiftUI</strong> and a <strong>Rust</strong> turbo engine.<br/>
-  دانلودر بومی، <strong>کاملاً رایگان</strong> و پرسرعت مک با رابط <strong>SwiftUI</strong> و هسته <strong>Rust</strong>.
+  An <strong>AI-native</strong>, <strong>100% free</strong> macOS download manager powered by <strong>SwiftUI</strong> and a <strong>Rust</strong> turbo engine — built with native <strong>MCP</strong> support for Antigravity, Claude, Codex & Cursor.<br/>
+  <strong>اولین دانلودر بومی مک با اتصال مستقیم به هوش مصنوعی (MCP)</strong> — کاملاً رایگان، پرسرعت با هسته <strong>Rust</strong> و رابط <strong>SwiftUI</strong>.
 </p>
 
 <p align="center">
   <a href="https://github.com/Mehrdadgame/Downloader/releases/latest">
     <img src="https://img.shields.io/github/v/release/Mehrdadgame/Downloader?label=Download%20Latest&color=0D8F8C&style=for-the-badge" alt="Download Latest Release" />
   </a>
+  <img src="https://img.shields.io/badge/MCP-AI%20Agents%20Ready-7C3AED?style=for-the-badge" alt="MCP AI Agents Ready" />
   <img src="https://img.shields.io/badge/macOS-14.0%2B%20(Apple%20Silicon)-111827?style=for-the-badge" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Engine-Rust%20%2B%20SwiftUI-C26D00?style=for-the-badge" alt="Rust + SwiftUI" />
   <img src="https://img.shields.io/badge/License-MIT-2563EB?style=for-the-badge" alt="MIT License" />
@@ -45,6 +46,17 @@
 - **Multi-Part Grouping & Archive Extraction** — Collapses split archives (`.part01.rar`..`.part13.rar`, `.001`..`.00N`) into one card and auto-extracts from Part 1 only after every part completes. Extracts `.zip` (AES-256) and `.tar.gz` natively in Rust plus bundled `unar` (`LGPL-2.1`) for `.rar`/`.7z`. Detects password hints printed on the source page or saved list.
 - **AI Agent Integration (MCP)** — Connect **Antigravity**, **Claude Code / Desktop**, **Codex CLI**, or **Cursor** via the bundled `linkharbor-mcp` stdio server (`Contents/Helpers/linkharbor-mcp`). Includes `download_and_wait`, `smart_scan_and_download`, `expected_sha256` verification, live `127.0.0.1` Bearer-token bridge (shows `AI` badge live in the app!), and one-click setup in **Settings → AI / MCP**.
 - **Browser Extension & Native macOS UX** — Includes a Manifest V3 extension (`browser-extension/`) using the `linkharbor://` URL scheme, Quick Look (`Space`), actionable notifications (`Open` / `Reveal` / `Extract`), GitHub Releases update checker, Homebrew cask template (`packaging/homebrew/linkharbor.rb`), and 5 languages (**English** default, **فارسی RTL**, **简体中文**, **Deutsch**, **Français**).
+
+---
+
+## Connect AI Agents (MCP) / اتصال به هوش مصنوعی
+
+Let **Antigravity**, **Claude Code / Desktop**, **Codex CLI**, or **Cursor** scan pages, download files, verify `SHA-256`, and extract archives directly inside LinkHarbor (`Settings → AI / MCP` has one-click copy buttons). Full guide: [docs/AI_MCP.md](docs/AI_MCP.md).
+
+```bash
+# Claude Code
+claude mcp add linkharbor -- /Applications/LinkHarbor.app/Contents/Helpers/linkharbor-mcp
+```
 
 ---
 
