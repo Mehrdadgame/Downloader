@@ -74,4 +74,16 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist-win/*
+          name: "LinkHarbor for Windows (${{ github.ref_name }})"
+          prerelease: false
+          make_latest: "false"
           generate_release_notes: true
+          body: |
+            ### Download LinkHarbor for Windows (`x64`, Tauri v2 + WebView2)
+            - **Recommended (`.exe`):** Download the `*_x64-setup.exe` (NSIS) installer below.
+            - **Alternative (`.msi`):** Download the `*_x64_en-US.msi` installer.
+            - **WebView2:** Installed automatically if missing on Windows 10/11.
+            - **First launch (Windows SmartScreen):** Because this release is free and unsigned, click **More info → Run anyway** if SmartScreen prompts.
+            - **AI / MCP sidecar:** `linkharbor-mcp.exe` is bundled automatically — use the first-launch Connect Wizard for Antigravity, Codex CLI, Claude Desktop/Code, and Cursor.
+
+            Check `SHA256SUMS.txt` to verify integrity.
