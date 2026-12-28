@@ -8,7 +8,14 @@ LinkHarbor ships a standalone **Model Context Protocol (MCP)** `stdio` server at
 
 When **LinkHarbor.app** is running, tool calls are forwarded live over `127.0.0.1` (authenticated with a random 256-bit Bearer token written with `0600` permissions to `mcp_bridge.json`) so downloads appear immediately in the macOS UI with an **AI** badge. When the app is closed, `linkharbor-mcp` runs standalone using the same Rust engine.
 
-## Quick Setup
+## One-Click Setup Wizard (Recommended)
+
+On first launch, **LinkHarbor** opens the **AI Harness Connect Wizard** automatically (also available anytime via **Settings → AI / MCP → One-Click Connect Wizard**). Click **Connect** next to **Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor**, or **Codex CLI**:
+- Safely merges the `linkharbor` entry without overwriting your existing MCP servers.
+- Creates a `.bak` backup alongside existing config files (when folder access is granted).
+- Because LinkHarbor is App Sandboxed, macOS displays a single native folder/file consent dialog pointed directly at the config folder — click **Grant & Connect** once to finish.
+
+## Manual Setup
 
 ### Claude Code
 ```bash

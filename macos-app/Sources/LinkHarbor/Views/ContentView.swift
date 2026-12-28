@@ -69,6 +69,9 @@ public struct ContentView: View {
         .sheet(isPresented: $state.showPaywallSheet) {
             PaywallView(state: state)
         }
+        .sheet(isPresented: $state.showAIOnboardingSheet) {
+            AIOnboardingView(state: state)
+        }
         .sheet(item: $state.refreshLinkTarget) { target in
             refreshLinkSheet(target)
         }

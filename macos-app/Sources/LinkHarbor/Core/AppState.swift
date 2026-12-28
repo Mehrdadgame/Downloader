@@ -13,6 +13,7 @@ public final class AppState: ObservableObject {
     @Published public var showInspector: Bool = true
     @Published public var showScannerSheet: Bool = false
     @Published public var showPaywallSheet: Bool = false
+    @Published public var showAIOnboardingSheet: Bool = false
     @Published public var refreshLinkTarget: DownloadItem?
     @Published public var scannerInitialURL: String = ""
     @Published public var speedHistory: [Double] = Array(repeating: 0, count: 40)
@@ -66,6 +67,7 @@ public final class AppState: ObservableObject {
     public let storeManager = StoreManager()
     public let networkMonitor = NetworkMonitor()
     public let updateChecker = UpdateChecker()
+    public let harnessConnector = HarnessConnector()
 
     private var bridge: RustBridge?
     private var pollTimer: Timer?
@@ -140,6 +142,9 @@ public final class AppState: ObservableObject {
         updateChecker.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
+        harnessConnector.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
 
         networkMonitor.onStatusChange = { [weak self] online in
             self?.handleNetworkChange(isOnline: online)
@@ -151,6 +156,14 @@ public final class AppState: ObservableObject {
         registerNotificationCategories()
         requestNotificationPermissionIfNeeded()
         applyWindowLayoutDirection()
+
+        // Show one-click AI Harness connection wizard on first launch
+        if !UserDefaults.standard.bool(forKey: "lh.aiOnboardingShown") {
+            Task {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                self.showAIOnboardingSheet = true
+            }
+        }
 
         // Quietly check GitHub Releases for newer version shortly after launch
         Task {

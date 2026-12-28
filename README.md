@@ -44,14 +44,14 @@
 - **Built-in Interactive Browser (`WKWebView`)** — Opens JS-rendered or authenticated download pages in a visible window, transfers session cookies/referer cleanly to the Rust engine, and extracts the rendered DOM or clicked downloads directly (never bypasses site protections).
 - **Turbo Rust Download Engine** — HTTP/2 adaptive flow windows (`4 MB / 16 MB`), dynamic work-stealing chunk splitting (up to **10×16 connections**), `256 KB` write batching, HTTP/SOCKS5 proxy support, **Refresh Expired Link** (resume without losing downloaded bytes), persistent Pause/Resume, offline auto-pause (`NWPathMonitor`), scheduler + post-queue quit, and SHA-256 verification.
 - **Multi-Part Grouping & Archive Extraction** — Collapses split archives (`.part01.rar`..`.part13.rar`, `.001`..`.00N`) into one card and auto-extracts from Part 1 only after every part completes. Extracts `.zip` (AES-256) and `.tar.gz` natively in Rust plus bundled `unar` (`LGPL-2.1`) for `.rar`/`.7z`. Detects password hints printed on the source page or saved list.
-- **AI Agent Integration (MCP)** — Connect **Antigravity**, **Claude Code / Desktop**, **Codex CLI**, or **Cursor** via the bundled `linkharbor-mcp` stdio server (`Contents/Helpers/linkharbor-mcp`). Includes `download_and_wait`, `smart_scan_and_download`, `expected_sha256` verification, live `127.0.0.1` Bearer-token bridge (shows `AI` badge live in the app!), and one-click setup in **Settings → AI / MCP**.
+- **AI Agent Integration (MCP)** — First-launch **One-Click Connect Wizard** for **Antigravity**, **Claude Code / Desktop**, **Codex CLI**, and **Cursor** (non-destructive merge + `.bak` backup) via the bundled `linkharbor-mcp` stdio server (`Contents/Helpers/linkharbor-mcp`). Includes `download_and_wait`, `smart_scan_and_download`, `expected_sha256` verification, live `127.0.0.1` Bearer-token bridge (shows `AI` badge live in the app!), and manual copy configs in **Settings → AI / MCP**.
 - **Browser Extension & Native macOS UX** — Includes a Manifest V3 extension (`browser-extension/`) using the `linkharbor://` URL scheme, Quick Look (`Space`), actionable notifications (`Open` / `Reveal` / `Extract`), GitHub Releases update checker, Homebrew cask template (`packaging/homebrew/linkharbor.rb`), and 5 languages (**English** default, **فارسی RTL**, **简体中文**, **Deutsch**, **Français**).
 
 ---
 
 ## Connect AI Agents (MCP) / اتصال به هوش مصنوعی
 
-Let **Antigravity**, **Claude Code / Desktop**, **Codex CLI**, or **Cursor** scan pages, download files, verify `SHA-256`, and extract archives directly inside LinkHarbor (`Settings → AI / MCP` has one-click copy buttons). Full guide: [docs/AI_MCP.md](docs/AI_MCP.md).
+Let **Antigravity**, **Claude Code / Desktop**, **Codex CLI**, or **Cursor** scan pages, download files, verify `SHA-256`, and extract archives directly inside LinkHarbor. On first launch, a **One-Click Connect Wizard** lets you connect/disconnect any supported harness without editing JSON/TOML files manually (also accessible via **Settings → AI / MCP → One-Click Connect Wizard**). Full guide: [docs/AI_MCP.md](docs/AI_MCP.md).
 
 ```bash
 # Claude Code

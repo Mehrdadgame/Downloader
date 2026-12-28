@@ -572,6 +572,24 @@ public struct L10n: Sendable {
     public var aiRestartNote: String {
         t("Restart LinkHarbor after toggling the bridge.", "پس از تغییر وضعیت پل، برنامه را دوباره باز کنید.", "切换桥接开关后请重启 LinkHarbor。", "Nach dem Umschalten LinkHarbor neu starten.", "Redémarrez LinkHarbor après modification.")
     }
+    public var wizardTitle: String {
+        t("Connect AI Assistants", "اتصال دستیارهای هوش مصنوعی", "连接 AI 助手", "KI-Assistenten verbinden", "Connecter vos assistants IA")
+    }
+    public var wizardSubtitle: String {
+        t(
+            "Choose which AI harnesses can scan pages, download files, verify SHA-256, and extract archives via LinkHarbor. A .bak backup is saved automatically.",
+            "انتخاب کنید کدام ابزارهای هوش مصنوعی با یک کلیک به LinkHarbor متصل شوند تا فایل‌ها را اسکن، دانلود و استخراج کنند (نسخه پشتیبان .bak خودکار ساخته می‌شود).",
+            "选择要一键连接到 LinkHarbor 的 AI 工具（修改配置前会自动生成 .bak 备份）。",
+            "Wähle per Klick, welche KI-Tools mit LinkHarbor verbunden werden (automatisches .bak-Backup).",
+            "Choisissez les outils IA à connecter en un clic à LinkHarbor (sauvegarde .bak automatique)."
+        )
+    }
+    public var connectBtn: String { t("Connect", "اتصال", "连接", "Verbinden", "Connecter") }
+    public var disconnectBtn: String { t("Disconnect", "قطع اتصال", "断开", "Trennen", "Déconnecter") }
+    public var connectedBadge: String { t("Connected", "متصل شد", "已连接", "Verbunden", "Connecté") }
+    public var disconnectedMsg: String { t("Disconnected", "قطع شد", "已断开", "Getrennt", "Déconnecté") }
+    public var skipForNow: String { t("Skip for now", "فعلاً رد شدن", "暂不设置", "Später", "Plus tard") }
+    public var openWizardBtn: String { t("One-Click Connect Wizard", "اتصال خودکار به هارنس‌ها", "一键连接向导", "Verbindungs-Assistent", "Assistant de connexion") }
 
     public var debugProToggle: String {
         t("Debug Preview: Simulate Pro License", "پیش‌نمایش توسعه‌دهنده: شبیه‌سازی لایسنس Pro", "调试预览：模拟专业版授权", "Debug-Vorschau: Pro simulieren", "Aperçu Debug : simuler Pro")

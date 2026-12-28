@@ -354,6 +354,17 @@ public struct SettingsView: View {
                 }
             }
 
+            Section(s.openWizardBtn) {
+                Button {
+                    state.showAIOnboardingSheet = true
+                } label: {
+                    Label(s.openWizardBtn, systemImage: "wand.and.stars")
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(state.accentTheme.primaryColor)
+                .controlSize(.small)
+            }
+
             Section("One-Click Setup") {
                 HStack(spacing: 8) {
                     Button("Copy Antigravity / Claude JSON") {
