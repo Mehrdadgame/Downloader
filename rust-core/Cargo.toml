@@ -1,9 +1,9 @@
 [package]
 name = "linkharbor-core"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "High-performance download and link extraction engine for LinkHarbor macOS app"
-license = "Proprietary"
+license = "MIT"
 
 [lib]
 name = "linkharbor_core"
@@ -11,7 +11,7 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 tokio = { version = "1.43", features = ["rt-multi-thread", "net", "io-util", "fs", "time", "sync", "macros"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "gzip", "deflate", "brotli", "json", "http2"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "gzip", "deflate", "brotli", "json", "http2", "socks"] }
 scraper = "0.22"
 url = "2.5"
 regex = "1.11"

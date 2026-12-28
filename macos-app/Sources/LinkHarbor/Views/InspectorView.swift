@@ -87,13 +87,19 @@ public struct InspectorView: View {
                 ProgressView(value: item.progressFraction)
                     .tint(state.accentTheme.primaryColor)
                 HStack {
-                    Text("\(ByteFormat.bytes(item.downloaded_bytes)) / \(ByteFormat.bytes(total))")
+                    Text("\(ByteFormat.bytes(item.downloaded_bytes, persianDigits: s.isFA)) / \(ByteFormat.bytes(total, persianDigits: s.isFA))")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                     Spacer()
                     Text("\(Int((item.progressFraction * 100).rounded()))%")
                         .font(.caption.monospacedDigit().weight(.semibold))
                 }
+            }
+
+            if let c = item.cookies, !c.isEmpty {
+                Label(s.browserSessionBadge, systemImage: "lock.shield.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(state.accentTheme.primaryColor)
             }
         }
         .padding(12)
@@ -311,24 +317,46 @@ public struct InspectorView: View {
     }
 
     private func actionsBar(_ item: DownloadItem) -> some View {
-        HStack(spacing: 8) {
-            Button {
-                state.revealInFinder(item)
-            } label: {
-                Label(s.revealInFinder, systemImage: "folder")
-                    .frame(maxWidth: .infinity)
+        VStack(spacing: 8) {
+            if item.status == .completed {
+                Button {
+                    state.previewWithQuickLook(item)
+                } label: {
+                    Label(s.quickLook, systemImage: "eye")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+            } else if item.status == .failed || item.status == .paused {
+                Button {
+                    state.refreshLinkTarget = item
+                } label: {
+                    Label(s.refreshLink, systemImage: "link.badge.plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.regular)
 
-            Button(role: .destructive) {
-                state.remove(id: item.id, deleteFile: false)
-            } label: {
-                Image(systemName: "trash")
+            HStack(spacing: 8) {
+                Button {
+                    state.revealInFinder(item)
+                } label: {
+                    Label(s.revealInFinder, systemImage: "folder")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+
+                Button(role: .destructive) {
+                    state.remove(id: item.id, deleteFile: false)
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+                .help(s.removeFromList)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.regular)
-            .help(s.removeFromList)
         }
     }
 

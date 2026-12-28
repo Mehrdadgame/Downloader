@@ -6,8 +6,8 @@ import WebKit
 public struct InteractiveBrowserView: View {
     @ObservedObject var state: AppState
     let initialURL: String
-    let onExtractedHTML: (String, String) -> Void
-    let onDirectDownload: (String) -> Void
+    let onExtractedHTML: (String, String, String?) -> Void
+    let onDirectDownload: (String, String?, String?) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var browserModel = BrowserController()
@@ -39,8 +39,8 @@ public struct InteractiveBrowserView: View {
 
                 Button {
                     Task {
-                        if let (url, html) = await browserModel.captureDOM() {
-                            onExtractedHTML(url, html)
+                        if let (url, html, cookies) = await browserModel.captureDOMWithCookies() {
+                            onExtractedHTML(url, html, cookies)
                             dismiss()
                         }
                     }
@@ -81,8 +81,8 @@ public struct InteractiveBrowserView: View {
 
             Divider()
 
-            WebViewContainer(controller: browserModel, onDirectDownload: { url in
-                onDirectDownload(url)
+            WebViewContainer(controller: browserModel, onDirectDownload: { url, cookies, referer in
+                onDirectDownload(url, cookies, referer)
             })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -106,7 +106,7 @@ public final class BrowserController: NSObject, ObservableObject, WKNavigationDe
     @Published public var progress: Double = 0
 
     fileprivate weak var webView: WKWebView?
-    fileprivate var onDirectDownload: ((String) -> Void)?
+    fileprivate var onDirectDownload: ((String, String?, String?) -> Void)?
     private var observations: [NSKeyValueObservation] = []
 
     func attach(_ view: WKWebView) {
@@ -152,13 +152,27 @@ public final class BrowserController: NSObject, ObservableObject, WKNavigationDe
         else { webView?.reload() }
     }
 
-    public func captureDOM() async -> (String, String)? {
+    public func cookieHeader(for urlString: String) async -> String? {
+        guard let webView, let targetURL = URL(string: urlString), let host = targetURL.host?.lowercased() else {
+            return nil
+        }
+        let all = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+        let matching = all.filter { cookie in
+            let dom = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            return host == dom || host.hasSuffix(".\(dom)")
+        }
+        guard !matching.isEmpty else { return nil }
+        return matching.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+    }
+
+    public func captureDOMWithCookies() async -> (String, String, String?)? {
         guard let webView else { return nil }
         let currentURL = webView.url?.absoluteString ?? addressText
+        let cookies = await cookieHeader(for: currentURL)
         do {
             let result = try await webView.evaluateJavaScript("document.documentElement.outerHTML")
             if let html = result as? String, !html.isEmpty {
-                return (currentURL, html)
+                return (currentURL, html, cookies)
             }
         } catch {
             return nil
@@ -175,7 +189,12 @@ public final class BrowserController: NSObject, ObservableObject, WKNavigationDe
             let lowerPath = url.path.lowercased()
             let directExts = [".rar", ".zip", ".7z", ".dmg", ".pkg", ".iso", ".exe", ".msi", ".deb", ".rpm", ".apk", ".mp4", ".mkv", ".mov", ".mp3", ".flac", ".pdf", ".epub"]
             if directExts.contains(where: { lowerPath.hasSuffix($0) }) || lowerPath.range(of: #"\.\d{3}$"#, options: .regularExpression) != nil {
-                onDirectDownload?(url.absoluteString)
+                let referer = webView.url?.absoluteString
+                let targetStr = url.absoluteString
+                Task { @MainActor in
+                    let cookies = await self.cookieHeader(for: targetStr)
+                    self.onDirectDownload?(targetStr, cookies, referer)
+                }
                 decisionHandler(.cancel)
                 return
             }
@@ -189,7 +208,12 @@ public final class BrowserController: NSObject, ObservableObject, WKNavigationDe
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
         if !navigationResponse.canShowMIMEType, let url = navigationResponse.response.url {
-            onDirectDownload?(url.absoluteString)
+            let referer = webView.url?.absoluteString
+            let targetStr = url.absoluteString
+            Task { @MainActor in
+                let cookies = await self.cookieHeader(for: targetStr)
+                self.onDirectDownload?(targetStr, cookies, referer)
+            }
             decisionHandler(.cancel)
             return
         }
@@ -197,7 +221,12 @@ public final class BrowserController: NSObject, ObservableObject, WKNavigationDe
            let disp = http.value(forHTTPHeaderField: "Content-Disposition")?.lowercased(),
            disp.contains("attachment"),
            let url = http.url {
-            onDirectDownload?(url.absoluteString)
+            let referer = webView.url?.absoluteString
+            let targetStr = url.absoluteString
+            Task { @MainActor in
+                let cookies = await self.cookieHeader(for: targetStr)
+                self.onDirectDownload?(targetStr, cookies, referer)
+            }
             decisionHandler(.cancel)
             return
         }
@@ -220,7 +249,7 @@ public final class BrowserController: NSObject, ObservableObject, WKNavigationDe
 
 private struct WebViewContainer: NSViewRepresentable {
     let controller: BrowserController
-    let onDirectDownload: (String) -> Void
+    let onDirectDownload: (String, String?, String?) -> Void
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()

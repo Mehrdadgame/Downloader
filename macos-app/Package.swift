@@ -31,6 +31,8 @@ let package = Package(
                 .linkedFramework("UserNotifications"),
                 .linkedFramework("AppKit"),
                 .linkedFramework("WebKit"),
+                .linkedFramework("Network"),
+                .linkedFramework("QuickLookUI"),
                 .linkedLibrary("resolv"),
                 .linkedLibrary("iconv"),
                 .linkedLibrary("c++")

@@ -61,7 +61,7 @@ swiftc \
   -llinkharbor_core \
   -lresolv -liconv -lc++ \
   -framework Security -framework CoreFoundation -framework SystemConfiguration \
-  -framework StoreKit -framework UserNotifications -framework AppKit -framework SwiftUI -framework WebKit \
+  -framework StoreKit -framework UserNotifications -framework AppKit -framework SwiftUI -framework WebKit -framework Network -framework QuickLookUI \
   -o "$DIST_DIR/LinkHarbor-bin" \
   "$ROOT_DIR"/macos-app/Sources/LinkHarbor/*.swift \
   "$ROOT_DIR"/macos-app/Sources/LinkHarbor/*/*.swift

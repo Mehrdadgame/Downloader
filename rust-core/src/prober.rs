@@ -10,14 +10,26 @@ use std::time::Duration;
 
 /// Probe a single URL using HEAD, falling back to GET Range: bytes=0-0 when servers reject HEAD or hide length.
 pub async fn probe_url(client: &Client, url: &str, user_agent: &str) -> ProbeInfo {
+    probe_url_with_headers(client, url, user_agent, None, None).await
+}
+
+pub async fn probe_url_with_headers(
+    client: &Client,
+    url: &str,
+    user_agent: &str,
+    cookies: Option<&str>,
+    referer: Option<&str>,
+) -> ProbeInfo {
     let timeout = Duration::from_secs(12);
 
-    let head_attempt = client
-        .head(url)
-        .header(USER_AGENT, user_agent)
-        .timeout(timeout)
-        .send()
-        .await;
+    let mut head_req = client.head(url).header(USER_AGENT, user_agent).timeout(timeout);
+    if let Some(c) = cookies.filter(|s| !s.trim().is_empty()) {
+        head_req = head_req.header(reqwest::header::COOKIE, c);
+    }
+    if let Some(r) = referer.filter(|s| !s.trim().is_empty()) {
+        head_req = head_req.header(reqwest::header::REFERER, r);
+    }
+    let head_attempt = head_req.send().await;
 
     if let Ok(resp) = head_attempt {
         let status = resp.status();
@@ -50,7 +62,7 @@ pub async fn probe_url(client: &Client, url: &str, user_agent: &str) -> ProbeInf
                     error: None,
                 };
             }
-            if let Some(range_info) = try_range_probe(client, &final_url, user_agent, timeout).await {
+            if let Some(range_info) = try_range_probe(client, &final_url, user_agent, timeout, cookies, referer).await {
                 return ProbeInfo {
                     url: url.to_string(),
                     final_url: range_info.final_url.or(Some(final_url)),
@@ -78,7 +90,7 @@ pub async fn probe_url(client: &Client, url: &str, user_agent: &str) -> ProbeInf
     }
 
     // Fallback: GET Range: bytes=0-0 (handles servers rejecting HEAD with 403/405/501)
-    if let Some(info) = try_range_probe(client, url, user_agent, timeout).await {
+    if let Some(info) = try_range_probe(client, url, user_agent, timeout, cookies, referer).await {
         return info;
     }
 
@@ -100,15 +112,21 @@ async fn try_range_probe(
     url: &str,
     user_agent: &str,
     timeout: Duration,
+    cookies: Option<&str>,
+    referer: Option<&str>,
 ) -> Option<ProbeInfo> {
-    let resp = client
+    let mut req = client
         .get(url)
         .header(USER_AGENT, user_agent)
         .header(RANGE, "bytes=0-0")
-        .timeout(timeout)
-        .send()
-        .await
-        .ok()?;
+        .timeout(timeout);
+    if let Some(c) = cookies.filter(|s| !s.trim().is_empty()) {
+        req = req.header(reqwest::header::COOKIE, c);
+    }
+    if let Some(r) = referer.filter(|s| !s.trim().is_empty()) {
+        req = req.header(reqwest::header::REFERER, r);
+    }
+    let resp = req.send().await.ok()?;
     let status = resp.status();
     if !status.is_success() {
         return Some(ProbeInfo {

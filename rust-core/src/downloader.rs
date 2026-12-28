@@ -3,7 +3,6 @@ use crate::models::{
     DownloadItem, DownloadStatus, EngineConfig, EngineSnapshot, EnqueueRequest, ExtractRequest,
     ExtractResult, FileCategory, SegmentProgress,
 };
-use crate::prober::probe_url;
 use crate::store::StateStore;
 use crate::utils::{
     classify_category, extension_from_url, extension_of, filename_from_url, part_path_for,
@@ -124,7 +123,7 @@ struct InnerState {
 }
 
 pub struct DownloadManager {
-    client: Client,
+    client: RwLock<Client>,
     store: Arc<StateStore>,
     inner: Arc<RwLock<InnerState>>,
     rate_limiter: Arc<RateLimiter>,
@@ -150,7 +149,7 @@ impl DownloadManager {
         }));
 
         let mgr = Arc::new(Self {
-            client,
+            client: RwLock::new(client),
             store: Arc::new(store),
             inner,
             rate_limiter,
@@ -193,8 +192,8 @@ impl DownloadManager {
         mgr
     }
 
-    pub fn client(&self) -> &Client {
-        &self.client
+    pub async fn client(&self) -> Client {
+        self.client.read().await.clone()
     }
 
     pub async fn existing_urls(&self) -> std::collections::HashSet<String> {
@@ -210,6 +209,14 @@ impl DownloadManager {
         next.sanitize();
         if !next.default_download_dir.is_empty() {
             let _ = fs::create_dir_all(&next.default_download_dir).await;
+        }
+        let proxy_changed = {
+            let guard = self.inner.read().await;
+            guard.config.proxy_url != next.proxy_url
+        };
+        if proxy_changed {
+            let rebuilt = crate::build_http_client(next.proxy_url.as_deref())?;
+            *self.client.write().await = rebuilt;
         }
         self.rate_limiter.set_limit(next.speed_limit_bps);
         {
@@ -305,6 +312,9 @@ impl DownloadManager {
                     sha256: None,
                     password_hints: input.password_hints.clone(),
                     extracted_path: None,
+                    cookies: input.cookies.clone(),
+                    referer: input.referer.clone().or_else(|| input.source_page.clone()),
+                    custom_headers: input.custom_headers.clone(),
                     created_at: Utc::now(),
                     completed_at: None,
                 };
@@ -377,6 +387,43 @@ impl DownloadManager {
 
     pub async fn retry(&self, id: &str) -> Result<bool, String> {
         self.resume(id).await
+    }
+
+    /// Replace an expired URL (and optional fresh cookies) while preserving partial file bytes & segments.
+    pub async fn refresh_url(
+        &self,
+        id: &str,
+        new_url: &str,
+        cookies: Option<String>,
+    ) -> Result<bool, String> {
+        let trimmed = new_url.trim();
+        if !crate::utils::is_http_url_str(trimmed) {
+            return Err("Invalid HTTP/HTTPS replacement URL.".to_string());
+        }
+        let found = {
+            let mut guard = self.inner.write().await;
+            if let Some(tx) = guard.controls.get(id) {
+                let _ = tx.send(ControlSignal::Pause);
+            }
+            if let Some(item) = guard.items.iter_mut().find(|i| i.id == id) {
+                item.url = trimmed.to_string();
+                item.final_url = None;
+                if let Some(c) = cookies.filter(|s| !s.trim().is_empty()) {
+                    item.cookies = Some(c);
+                }
+                item.status = DownloadStatus::Queued;
+                item.error_message = None;
+                item.retries = 0;
+                true
+            } else {
+                false
+            }
+        };
+        if found {
+            self.persist_now().await?;
+            self.dispatch_notify.notify_one();
+        }
+        Ok(found)
     }
 
     pub async fn cancel(&self, id: &str, delete_partial: bool) -> Result<bool, String> {
@@ -904,6 +951,7 @@ impl DownloadManager {
             && item.total_bytes.is_some()
             && item.final_url.is_some();
 
+        let client = self.client().await;
         let (effective_url, total_bytes, accepts_ranges, content_type, probed_filename) =
             if can_skip_probe {
                 (
@@ -914,7 +962,14 @@ impl DownloadManager {
                     None,
                 )
             } else {
-                let probe = probe_url(&self.client, &target_url, &config.user_agent).await;
+                let probe = crate::prober::probe_url_with_headers(
+                    &client,
+                    &target_url,
+                    &config.user_agent,
+                    item.cookies.as_deref(),
+                    item.referer.as_deref(),
+                )
+                .await;
                 if let Some(sig) = check_stop(rx) {
                     return Err(AttemptError::Stopped(sig));
                 }
@@ -1043,6 +1098,9 @@ impl DownloadManager {
                     segments,
                     config.segments_per_download,
                     &config.user_agent,
+                    item.cookies.as_deref(),
+                    item.referer.as_deref(),
+                    item.custom_headers.as_ref(),
                     rx,
                 )
                 .await;
@@ -1066,6 +1124,9 @@ impl DownloadManager {
                         false,
                         0,
                         &config.user_agent,
+                        item.cookies.as_deref(),
+                        item.referer.as_deref(),
+                        item.custom_headers.as_ref(),
                         rx,
                     )
                     .await?;
@@ -1088,6 +1149,9 @@ impl DownloadManager {
                 accepts_ranges && resume_from > 0,
                 resume_from,
                 &config.user_agent,
+                item.cookies.as_deref(),
+                item.referer.as_deref(),
+                item.custom_headers.as_ref(),
                 rx,
             )
             .await?;
@@ -1132,16 +1196,58 @@ impl DownloadManager {
         }
         self.dirty.store(true, Ordering::Release);
 
-        // Optional automatic archive extraction into folder when enabled by user
-        if config.auto_extract_archives && archiver::is_extractable_archive(&final_save_path) {
-            let _ = self
-                .extract_archive(ExtractRequest {
-                    id: id.to_string(),
-                    destination_dir: config.default_extract_dir.clone(),
-                    password: None,
-                    delete_after: Some(config.delete_archive_after_extract),
-                })
-                .await;
+        // Optional smart automatic archive extraction (waits until ALL multi-part siblings finish!)
+        if config.auto_extract_archives {
+            let extract_target_id = {
+                let guard = self.inner.read().await;
+                let completed_item = guard.items.iter().find(|i| i.id == id);
+                if let Some(cur) = completed_item {
+                    if let Some((group_stem, _)) = crate::utils::multipart_info(&cur.filename) {
+                        let parent = Path::new(&cur.save_path).parent().map(Path::to_path_buf);
+                        let siblings: Vec<&DownloadItem> = guard
+                            .items
+                            .iter()
+                            .filter(|other| {
+                                Path::new(&other.save_path).parent().map(Path::to_path_buf) == parent
+                                    && crate::utils::multipart_info(&other.filename)
+                                        .map(|(s, _)| s.eq_ignore_ascii_case(&group_stem))
+                                        .unwrap_or(false)
+                            })
+                            .collect();
+                        let all_done = !siblings.is_empty()
+                            && siblings.iter().all(|s| s.status == DownloadStatus::Completed);
+                        if all_done {
+                            siblings
+                                .iter()
+                                .find(|s| {
+                                    crate::utils::multipart_info(&s.filename)
+                                        .map(|(_, num)| num == 1)
+                                        .unwrap_or(false)
+                                        && s.extracted_path.is_none()
+                                })
+                                .map(|s| s.id.clone())
+                        } else {
+                            None
+                        }
+                    } else if archiver::is_extractable_archive(&final_save_path) {
+                        Some(id.to_string())
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            };
+            if let Some(target_id) = extract_target_id {
+                let _ = self
+                    .extract_archive(ExtractRequest {
+                        id: target_id,
+                        destination_dir: config.default_extract_dir.clone(),
+                        password: None,
+                        delete_after: Some(config.delete_archive_after_extract),
+                    })
+                    .await;
+            }
         }
         Ok(())
     }
@@ -1156,6 +1262,9 @@ impl DownloadManager {
         segments: Vec<SegmentProgress>,
         max_workers: usize,
         user_agent: &str,
+        cookies: Option<&str>,
+        referer: Option<&str>,
+        custom_headers: Option<&HashMap<String, String>>,
         rx: &mut watch::Receiver<ControlSignal>,
     ) -> Result<(), AttemptError> {
         let file = OpenOptions::new()
@@ -1195,11 +1304,15 @@ impl DownloadManager {
         let worker_count = max_workers.max(1).min(16);
         let mut handles = Vec::with_capacity(worker_count);
 
+        let base_client = self.client().await;
         for _ in 0..worker_count {
-            let client = self.client.clone();
+            let client = base_client.clone();
             let url_c = url.to_string();
             let part_c = part_path.to_path_buf();
             let ua_c = user_agent.to_string();
+            let cookies_c = cookies.map(|s| s.to_string());
+            let referer_c = referer.map(|s| s.to_string());
+            let headers_c = custom_headers.cloned();
             let inner_c = Arc::clone(&self.inner);
             let limiter_c = Arc::clone(&self.rate_limiter);
             let dirty_c = Arc::clone(&self.dirty);
@@ -1233,13 +1346,18 @@ impl DownloadManager {
                     };
 
                     let range_header = format!("bytes={}-{}", start_offset, target_end);
-                    let resp = match client
+                    let mut req_builder = client
                         .get(&url_c)
                         .header(USER_AGENT, &ua_c)
                         .header(RANGE, range_header)
-                        .timeout(Duration::from_secs(CHUNK_TIMEOUT_SECS))
-                        .send()
-                        .await
+                        .timeout(Duration::from_secs(CHUNK_TIMEOUT_SECS));
+                    req_builder = apply_extra_headers(
+                        req_builder,
+                        cookies_c.as_deref(),
+                        referer_c.as_deref(),
+                        headers_c.as_ref(),
+                    );
+                    let resp = match req_builder.send().await
                     {
                         Ok(r) => r,
                         Err(e) => {
@@ -1424,13 +1542,17 @@ impl DownloadManager {
         resume: bool,
         resume_from: u64,
         user_agent: &str,
+        cookies: Option<&str>,
+        referer: Option<&str>,
+        custom_headers: Option<&HashMap<String, String>>,
         rx: &mut watch::Receiver<ControlSignal>,
     ) -> Result<(), AttemptError> {
-        let mut req = self
-            .client
+        let client = self.client().await;
+        let mut req = client
             .get(url)
             .header(USER_AGENT, user_agent)
             .timeout(Duration::from_secs(CHUNK_TIMEOUT_SECS * 4));
+        req = apply_extra_headers(req, cookies, referer, custom_headers);
         if resume && resume_from > 0 {
             req = req.header(RANGE, format!("bytes={}-", resume_from));
         }
@@ -1802,4 +1924,29 @@ fn csv_escape(s: &str) -> String {
     } else {
         s.to_string()
     }
+}
+
+fn apply_extra_headers(
+    mut req: reqwest::RequestBuilder,
+    cookies: Option<&str>,
+    referer: Option<&str>,
+    custom_headers: Option<&HashMap<String, String>>,
+) -> reqwest::RequestBuilder {
+    if let Some(c) = cookies.map(str::trim).filter(|s| !s.is_empty()) {
+        req = req.header(reqwest::header::COOKIE, c);
+    }
+    if let Some(r) = referer.map(str::trim).filter(|s| !s.is_empty()) {
+        req = req.header(reqwest::header::REFERER, r);
+    }
+    if let Some(map) = custom_headers {
+        for (k, v) in map {
+            if let (Ok(hn), Ok(hv)) = (
+                reqwest::header::HeaderName::from_bytes(k.trim().as_bytes()),
+                reqwest::header::HeaderValue::from_str(v.trim()),
+            ) {
+                req = req.header(hn, hv);
+            }
+        }
+    }
+    req
 }

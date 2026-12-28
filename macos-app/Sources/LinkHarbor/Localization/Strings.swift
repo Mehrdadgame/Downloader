@@ -489,6 +489,64 @@ public struct L10n: Sendable {
         )
     }
 
+    // v1.1.0 Additions
+    public var refreshLink: String { t("Update Link & Resume", "به‌روزرسانی لینک منقضی", "更新链接并继续", "Link aktualisieren", "Mettre à jour le lien") }
+    public var refreshLinkPrompt: String {
+        t(
+            "Paste the fresh download URL below. Existing partial bytes and segments will be preserved.",
+            "لینک جدید دانلود را وارد کنید. حجم دانلودشده قبلی حفظ می‌شود و ادامه پیدا می‌کند.",
+            "粘贴新的下载链接，已下载的分段进度将被保留。",
+            "Neue Download-URL einfügen. Vorhandene Segmente bleiben erhalten.",
+            "Collez la nouvelle URL. La progression actuelle sera conservée."
+        )
+    }
+    public var quickLook: String { t("Quick Look", "پیش‌نمایش سریع", "快速预览", "Übersicht", "Coup d'œil") }
+    public var offlineBanner: String {
+        t(
+            "Offline — downloads paused until connection returns",
+            "اینترنت قطع است — پس از اتصال دوباره ادامه می‌یابد",
+            "当前离线 — 恢复连接后将自动继续",
+            "Offline — Downloads pausiert bis Verbindung besteht",
+            "Hors ligne — reprise automatique dès reconnexion"
+        )
+    }
+    public var updateAvailableTitle: String {
+        t("New version available", "نسخه جدید آماده دانلود است", "发现新版本", "Neue Version verfügbar", "Nouvelle version disponible")
+    }
+    public var checkUpdates: String { t("Check for Updates", "بررسی آپدیت", "检查更新", "Nach Updates suchen", "Vérifier les mises à jour") }
+    public var upToDate: String { t("Up to date", "به‌روز است", "已是最新版本", "Aktuell", "À jour") }
+    public var viewRelease: String { t("Download Update", "دانلود نسخه جدید", "下载更新", "Update laden", "Télécharger") }
+    public var proxyLabel: String { t("Proxy (HTTP / SOCKS5)", "پراکسی (HTTP / SOCKS5)", "代理 (HTTP / SOCKS5)", "Proxy (HTTP / SOCKS5)", "Proxy (HTTP / SOCKS5)") }
+    public var proxyPlaceholder: String { "socks5://127.0.0.1:10808" }
+    public var pagesLabel: String { t("Pages", "تعداد صفحات", "扫描页数", "Seiten", "Pages") }
+    public var renameTemplateLabel: String { t("Rename Template", "الگوی تغییر نام", "重命名模板", "Umbenennen", "Renommer") }
+    public var renameHint: String { "{index:02}-{name}.{ext}" }
+    public var stripTextPlaceholder: String { t("Strip text…", "حذف متن…", "移除文字…", "Text entfernen…", "Supprimer texte…") }
+    public var viewList: String { t("List", "لیست", "列表", "Liste", "Liste") }
+    public var viewGrid: String { t("Grid", "شبکه‌ای", "网格", "Raster", "Grille") }
+    public var schedulerSection: String { t("Scheduler & Power", "زمان‌بندی و صف", "定时与电源", "Zeitplan & Energie", "Planification") }
+    public var scheduleEnabled: String { t("Enable download window", "فعال‌سازی بازه زمانی دانلود", "启用定时下载窗口", "Zeitfenster aktivieren", "Activer la plage horaire") }
+    public var startTimeLabel: String { t("Start", "شروع", "开始", "Start", "Début") }
+    public var stopTimeLabel: String { t("Stop", "توقف", "停止", "Ende", "Fin") }
+    public var postQueueLabel: String { t("When queue completes", "پس از اتمام کل صف", "队列完成后", "Nach Abschluss", "À la fin de la file") }
+    public var postNone: String { t("Do nothing", "هیچ کاری نکن", "无操作", "Nichts tun", "Ne rien faire") }
+    public var postQuit: String { t("Quit LinkHarbor", "بستن LinkHarbor", "退出 LinkHarbor", "LinkHarbor beenden", "Quitter LinkHarbor") }
+    public var browserSessionBadge: String { t("Cookies attached", "کوکی سشن متصل شد", "已附加会话 Cookie", "Cookies angehängt", "Cookies joints") }
+    public var partsLabel: String { t("parts", "پارت", "分卷", "Teile", "parties") }
+    public var directoryIndexBadge: String { t("Directory Index", "دایرکتوری فایل‌ها", "目录索引", "Verzeichnis", "Répertoire") }
+    public var extractPart1: String { t("Extract Part 1", "استخراج از پارت ۱", "从第 1 分卷解压", "Ab Teil 1 entpacken", "Extraire depuis partie 1") }
+    public var browserExtensionTab: String { t("Browser Extension", "افزونه مرورگر", "浏览器扩展", "Browser-Erweiterung", "Extension navigateur") }
+    public var browserExtNote: String {
+        t(
+            "Load the included `browser-extension/` folder in Chrome, Arc, Brave, Edge, or Firefox to send any page or link to LinkHarbor via `linkharbor://`.",
+            "پوشه `browser-extension/` داخل پروژه را در Chrome، Arc، Brave، Edge یا Firefox بارگذاری کنید تا با کلیک راست، لینک‌ها مستقیم از طریق `linkharbor://` به LinkHarbor ارسال شوند.",
+            "在 Chrome、Arc、Brave、Edge 或 Firefox 中加载 `browser-extension/` 文件夹，即可通过 `linkharbor://` 右键发送到 LinkHarbor。",
+            "Lade den Ordner `browser-extension/` in Chrome, Arc, Brave, Edge oder Firefox, um Links per `linkharbor://` zu senden.",
+            "Chargez le dossier `browser-extension/` dans Chrome, Arc, Brave, Edge ou Firefox pour envoyer des liens via `linkharbor://`."
+        )
+    }
+    public var copyExtensionPath: String { t("Reveal Extension Folder", "نمایش پوشه افزونه", "打开扩展文件夹", "Erweiterungsordner öffnen", "Afficher l'extension") }
+
     public var debugProToggle: String {
         t("Debug Preview: Simulate Pro License", "پیش‌نمایش توسعه‌دهنده: شبیه‌سازی لایسنس Pro", "调试预览：模拟专业版授权", "Debug-Vorschau: Pro simulieren", "Aperçu Debug : simuler Pro")
     }

@@ -18,7 +18,7 @@ public struct MenuBarView: View {
                         .font(.headline)
                 }
                 Spacer()
-                Text(ByteFormat.speed(state.snapshot.global_speed_bps))
+                Text(ByteFormat.speed(state.snapshot.global_speed_bps, persianDigits: s.isFA))
                     .font(.caption.monospacedDigit().weight(.semibold))
                     .foregroundStyle(state.snapshot.global_speed_bps > 1 ? state.accentTheme.primaryColor : .secondary)
             }

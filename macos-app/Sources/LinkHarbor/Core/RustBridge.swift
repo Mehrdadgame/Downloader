@@ -166,6 +166,21 @@ public final class RustBridge: @unchecked Sendable {
     }
 
     @discardableResult
+    public func refreshDownloadURL(id: String, newURL: String, cookies: String? = nil) throws -> Bool {
+        try withHandle { h in
+            id.withCString { idPtr in
+                newURL.withCString { urlPtr in
+                    if let c = cookies, !c.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        return c.withCString { cPtr in lh_refresh_download_url(h, idPtr, urlPtr, cPtr) }
+                    } else {
+                        return lh_refresh_download_url(h, idPtr, urlPtr, nil)
+                    }
+                }
+            }
+        }
+    }
+
+    @discardableResult
     public func updateConfig(_ config: EngineConfig) throws -> EngineConfig {
         let json = String(data: try encoder.encode(config), encoding: .utf8) ?? "{}"
         return try withHandle { h in

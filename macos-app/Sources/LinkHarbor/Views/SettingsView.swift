@@ -4,6 +4,7 @@ public struct SettingsView: View {
     @ObservedObject var state: AppState
     @State private var speedLimitKBText: String = "0"
     @State private var savedPasswordsText: String = ""
+    @State private var proxyText: String = ""
 
     private var s: L10n { state.strings }
 
@@ -30,6 +31,7 @@ public struct SettingsView: View {
         .onAppear {
             speedLimitKBText = "\(state.snapshot.config.speed_limit_bps / 1024)"
             savedPasswordsText = (state.snapshot.config.saved_passwords ?? []).joined(separator: "\n")
+            proxyText = state.snapshot.config.proxy_url ?? ""
         }
     }
 
@@ -62,6 +64,21 @@ public struct SettingsView: View {
                 ))
                 Toggle(s.clipboardMonitor, isOn: $state.clipboardMonitorEnabled)
                 Toggle(s.notificationsEnabled, isOn: $state.notificationsEnabled)
+            }
+
+            Section(s.schedulerSection) {
+                Toggle(s.scheduleEnabled, isOn: $state.scheduleEnabled)
+                if state.scheduleEnabled {
+                    HStack {
+                        Stepper("\(s.startTimeLabel): \(String(format: "%02d:00", state.scheduleStartHour))", value: $state.scheduleStartHour, in: 0...23)
+                        Stepper("\(s.stopTimeLabel): \(String(format: "%02d:00", state.scheduleStopHour))", value: $state.scheduleStopHour, in: 0...23)
+                    }
+                    .font(.caption)
+                }
+                Picker(s.postQueueLabel, selection: $state.postQueueAction) {
+                    Text(s.postNone).tag(PostQueueAction.none)
+                    Text(s.postQuit).tag(PostQueueAction.quitApp)
+                }
             }
 
             Section(s.exportHistory) {
@@ -202,6 +219,21 @@ public struct SettingsView: View {
                     .controlSize(.small)
                 }
 
+                HStack {
+                    Text(s.proxyLabel)
+                    Spacer()
+                    TextField(s.proxyPlaceholder, text: $proxyText)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 210)
+                        .environment(\.layoutDirection, .leftToRight)
+                    Button(s.save) {
+                        let p = proxyText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        state.updateConfig { $0.proxy_url = p.isEmpty ? nil : p }
+                        state.showToast(s.save)
+                    }
+                    .controlSize(.small)
+                }
+
                 Toggle(s.autoChecksum, isOn: Binding(
                     get: { state.snapshot.config.verify_checksum_on_complete },
                     set: { val in state.updateConfig { $0.verify_checksum_on_complete = val } }
@@ -287,6 +319,29 @@ public struct SettingsView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(state.accentTheme.primaryColor)
+
+            HStack(spacing: 10) {
+                Button(s.checkUpdates) {
+                    Task { await state.updateChecker.check(silent: false) }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                if state.updateChecker.isChecking {
+                    ProgressView().controlSize(.small)
+                } else if let note = state.updateChecker.statusNote {
+                    Text(note == "v\(UpdateChecker.currentVersion)" ? "\(s.upToDate) (\(note))" : note)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Text(s.browserExtNote)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 440)
+                .padding(.top, 2)
 
             Text(s.openSourceCredits)
                 .font(.caption2)

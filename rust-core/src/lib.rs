@@ -22,8 +22,8 @@ pub struct EngineHandle {
     manager: Arc<DownloadManager>,
 }
 
-fn build_http_client() -> Result<Client, String> {
-    Client::builder()
+pub fn build_http_client(proxy_url: Option<&str>) -> Result<Client, String> {
+    let mut builder = Client::builder()
         .redirect(reqwest::redirect::Policy::limited(12))
         .connect_timeout(std::time::Duration::from_secs(15))
         .pool_max_idle_per_host(32)
@@ -32,7 +32,15 @@ fn build_http_client() -> Result<Client, String> {
         .tcp_keepalive(std::time::Duration::from_secs(30))
         .http2_adaptive_window(true)
         .http2_initial_stream_window_size(Some(4 * 1024 * 1024))
-        .http2_initial_connection_window_size(Some(16 * 1024 * 1024))
+        .http2_initial_connection_window_size(Some(16 * 1024 * 1024));
+
+    if let Some(raw) = proxy_url.map(str::trim).filter(|s| !s.is_empty()) {
+        let proxy = reqwest::Proxy::all(raw)
+            .map_err(|e| format!("Invalid proxy URL '{}': {}", raw, e))?;
+        builder = builder.proxy(proxy);
+    }
+
+    builder
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {}", e))
 }
@@ -48,7 +56,6 @@ pub fn create_engine(state_dir: PathBuf, config: Option<EngineConfig>) -> Result
         .build()
         .map_err(|e| format!("Failed to start Tokio runtime: {}", e))?;
 
-    let client = build_http_client()?;
     let store = store::StateStore::new(&state_dir)?;
     let mut fallback = config.unwrap_or_else(|| EngineConfig {
         default_download_dir: state_dir
@@ -67,8 +74,12 @@ pub fn create_engine(state_dir: PathBuf, config: Option<EngineConfig>) -> Result
         delete_archive_after_extract: false,
         default_extract_dir: None,
         saved_passwords: Vec::new(),
+        proxy_url: None,
     });
     fallback.sanitize();
+    let loaded_proxy = store.load(fallback.clone()).config.proxy_url;
+    let client = build_http_client(loaded_proxy.as_deref())
+        .or_else(|_| build_http_client(None))?;
     let manager = DownloadManager::new(client, store, fallback, runtime.handle());
     Ok(EngineHandle { runtime, manager })
 }
@@ -170,8 +181,9 @@ pub extern "C" fn lh_scan_page(
         let res = engine.runtime.block_on(async {
             let existing = engine.manager.existing_urls().await;
             let cfg = engine.manager.config().await;
+            let client = engine.manager.client().await;
             scraper::scan_page(
-                engine.manager.client(),
+                &client,
                 &url_str,
                 &options,
                 &existing,
@@ -201,7 +213,8 @@ pub extern "C" fn lh_probe_links(
         };
         let data = engine.runtime.block_on(async {
             let cfg = engine.manager.config().await;
-            prober::probe_many(engine.manager.client(), urls, &cfg.user_agent, 8).await
+            let client = engine.manager.client().await;
+            prober::probe_many(&client, urls, &cfg.user_agent, 8).await
         });
         to_json_cstr(FfiResponse::ok(data))
     })
@@ -359,6 +372,31 @@ pub extern "C" fn lh_extract_archive(
         };
         match engine.runtime.block_on(engine.manager.extract_archive(req)) {
             Ok(res) => to_json_cstr(FfiResponse::ok(res)),
+            Err(e) => ffi_err(e),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn lh_refresh_download_url(
+    handle: *mut EngineHandle,
+    id: *const c_char,
+    new_url: *const c_char,
+    cookies: *const c_char,
+) -> *mut c_char {
+    with_handle(handle, |engine| {
+        let Some(id_str) = (unsafe { read_cstr(id) }) else {
+            return ffi_err("Missing id");
+        };
+        let Some(url_str) = (unsafe { read_cstr(new_url) }) else {
+            return ffi_err("Missing new_url");
+        };
+        let cookie_opt = unsafe { read_cstr(cookies) }.filter(|s| !s.trim().is_empty());
+        match engine
+            .runtime
+            .block_on(engine.manager.refresh_url(&id_str, &url_str, cookie_opt))
+        {
+            Ok(found) => to_json_cstr(FfiResponse::ok(found)),
             Err(e) => ffi_err(e),
         }
     })

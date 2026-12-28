@@ -39,6 +39,14 @@ public struct ScanSheetView: View {
     @State private var gateReason: String?
     @State private var showBrowserSheet: Bool = false
     @State private var detectedPasswords: [String] = []
+    @State private var maxPages: Int = 1
+    @State private var isDirectoryIndex: Bool = false
+    @State private var pagesScanned: Int = 1
+    @State private var gridView: Bool = false
+    @State private var renameTemplate: String = ""
+    @State private var stripText: String = ""
+    @State private var sessionCookies: String?
+    @State private var sessionReferer: String?
 
     // Destination & behavior
     @State private var customFolder: URL?
@@ -176,11 +184,13 @@ public struct ScanSheetView: View {
             InteractiveBrowserView(
                 state: state,
                 initialURL: urlInput,
-                onExtractedHTML: { finalURL, html in
-                    Task { await scanRenderedHTML(finalURL: finalURL, html: html) }
+                onExtractedHTML: { finalURL, html, cookies in
+                    sessionCookies = cookies
+                    sessionReferer = finalURL
+                    Task { await scanRenderedHTML(finalURL: finalURL, html: html, cookies: cookies) }
                 },
-                onDirectDownload: { downloadURL in
-                    state.quickDirectDownload(url: downloadURL)
+                onDirectDownload: { downloadURL, cookies, referer in
+                    state.quickDirectDownload(url: downloadURL, cookies: cookies, referer: referer)
                     state.showToast(state.strings.addedToQueue)
                 }
             )
@@ -299,10 +309,14 @@ public struct ScanSheetView: View {
                 }
             }
 
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 Toggle(s.includeImages, isOn: $includeImages)
                 Toggle(s.includeAssets, isOn: $includeAssets)
                 Toggle(s.hideDuplicates, isOn: $hideDuplicates)
+                if mode == .webpage {
+                    Stepper("\(s.pagesLabel): \(maxPages)", value: $maxPages, in: 1...10)
+                        .fixedSize()
+                }
                 Spacer()
                 if mode == .webpage && !urlInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Button {
@@ -331,6 +345,20 @@ public struct ScanSheetView: View {
             .toggleStyle(.checkbox)
             .font(.caption)
 
+            if isDirectoryIndex || sessionCookies != nil || pagesScanned > 1 {
+                HStack(spacing: 8) {
+                    if isDirectoryIndex {
+                        badge(s.directoryIndexBadge, color: .teal)
+                    }
+                    if pagesScanned > 1 {
+                        badge("\(s.pagesLabel): \(pagesScanned)", color: state.accentTheme.primaryColor)
+                    }
+                    if let c = sessionCookies, !c.isEmpty {
+                        badge(s.browserSessionBadge, color: .green)
+                    }
+                    Spacer()
+                }
+            }
             if !detectedPasswords.isEmpty {
                 HStack(spacing: 8) {
                     Image(systemName: "key.fill")
@@ -437,6 +465,33 @@ public struct ScanSheetView: View {
                 }
                 .buttonStyle(.borderless)
                 .font(.caption)
+
+                Divider().frame(height: 16)
+
+                Button { gridView.toggle() } label: {
+                    Image(systemName: gridView ? "list.bullet" : "square.grid.2x2")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help(gridView ? s.viewList : s.viewGrid)
+            }
+
+            HStack(spacing: 8) {
+                Text(s.renameTemplateLabel)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                TextField(s.renameHint, text: $renameTemplate)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption)
+                    .frame(maxWidth: 210)
+                    .environment(\.layoutDirection, .leftToRight)
+                TextField(s.stripTextPlaceholder, text: $stripText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption)
+                    .frame(maxWidth: 160)
+                    .environment(\.layoutDirection, .leftToRight)
+                Spacer()
             }
 
             if !discoveredFileTypes.isEmpty {
@@ -530,82 +585,139 @@ public struct ScanSheetView: View {
     }
 
     private var linksList: some View {
-        List {
-            if filteredLinks.isEmpty {
-                Text(s.noLinksFound)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 24)
-                    .frame(maxWidth: .infinity, alignment: .center)
-            } else {
-                ForEach(filteredLinks) { link in
-                    let isSelected = selectedURLs.contains(link.url)
-                    HStack(spacing: 10) {
-                        Toggle("", isOn: Binding(
-                            get: { isSelected },
-                            set: { checked in
-                                if checked { selectedURLs.insert(link.url) }
-                                else { selectedURLs.remove(link.url) }
-                            }
-                        ))
-                        .toggleStyle(.checkbox)
-                        .labelsHidden()
-
-                        Image(systemName: link.category.symbolName)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(link.category.tintColor)
-                            .frame(width: 22)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
+        Group {
+            if gridView {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                        ForEach(filteredLinks) { link in
+                            let isSelected = selectedURLs.contains(link.url)
+                            VStack(spacing: 6) {
+                                ZStack(alignment: .topTrailing) {
+                                    if link.category == .images, let u = URL(string: link.url) {
+                                        AsyncImage(url: u) { phase in
+                                            switch phase {
+                                            case .success(let img):
+                                                img.resizable().scaledToFill()
+                                            default:
+                                                Image(systemName: link.category.symbolName)
+                                                    .font(.title2)
+                                                    .foregroundStyle(link.category.tintColor)
+                                            }
+                                        }
+                                        .frame(height: 86)
+                                        .frame(maxWidth: .infinity)
+                                        .clipped()
+                                        .background(Color.primary.opacity(0.05))
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    } else {
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .fill(link.category.tintColor.opacity(0.14))
+                                            .frame(height: 86)
+                                            .overlay(
+                                                Image(systemName: link.category.symbolName)
+                                                    .font(.title2)
+                                                    .foregroundStyle(link.category.tintColor)
+                                            )
+                                    }
+                                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(isSelected ? state.accentTheme.primaryColor : .secondary)
+                                        .padding(6)
+                                }
                                 Text(link.filename)
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(.caption2.weight(.medium))
                                     .lineLimit(1)
                                     .truncationMode(.middle)
-                                if link.from_target_section == true {
-                                    badge(s.targetSectionBadge, color: state.accentTheme.primaryColor)
-                                }
-                                if link.is_duplicate {
-                                    badge(s.duplicateBadge, color: .orange)
-                                }
-                                if link.accepts_ranges == true {
-                                    badge("⚡ \(s.resumableBadge)", color: .green)
-                                }
                             }
-                            HStack(spacing: 8) {
-                                Text(link.url)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                    .environment(\.layoutDirection, .leftToRight)
+                            .padding(6)
+                            .background(isSelected ? state.accentTheme.primaryColor.opacity(0.12) : Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isSelected ? state.accentTheme.primaryColor.opacity(0.55) : Color.clear, lineWidth: 1))
+                            .onTapGesture {
+                                if isSelected { selectedURLs.remove(link.url) }
+                                else { selectedURLs.insert(link.url) }
                             }
-                        }
-
-                        Spacer()
-
-                        if let sz = link.size_bytes {
-                            Text(ByteFormat.bytes(sz))
-                                .font(.caption.monospacedDigit().weight(.medium))
-                                .foregroundStyle(.secondary)
-                        } else if let ext = link.extensionName {
-                            Text(ext.uppercased())
-                                .font(.system(size: 9.5, weight: .bold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 4))
                         }
                     }
-                    .padding(.vertical, 3)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        if isSelected { selectedURLs.remove(link.url) }
-                        else { selectedURLs.insert(link.url) }
+                    .padding(14)
+                }
+            } else {
+                List {
+                    if filteredLinks.isEmpty {
+                        Text(s.noLinksFound)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 24)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        ForEach(filteredLinks) { link in
+                            let isSelected = selectedURLs.contains(link.url)
+                            HStack(spacing: 10) {
+                                Toggle("", isOn: Binding(
+                                    get: { isSelected },
+                                    set: { checked in
+                                        if checked { selectedURLs.insert(link.url) }
+                                        else { selectedURLs.remove(link.url) }
+                                    }
+                                ))
+                                .toggleStyle(.checkbox)
+                                .labelsHidden()
+
+                                Image(systemName: link.category.symbolName)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(link.category.tintColor)
+                                    .frame(width: 22)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(link.filename)
+                                            .font(.system(size: 12.5, weight: .medium))
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                        if link.from_target_section == true {
+                                            badge(s.targetSectionBadge, color: state.accentTheme.primaryColor)
+                                        }
+                                        if link.is_duplicate {
+                                            badge(s.duplicateBadge, color: .orange)
+                                        }
+                                        if link.accepts_ranges == true {
+                                            badge("⚡ \(s.resumableBadge)", color: .green)
+                                        }
+                                    }
+                                    HStack(spacing: 8) {
+                                        Text(link.url)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                            .environment(\.layoutDirection, .leftToRight)
+                                    }
+                                }
+
+                                Spacer()
+
+                                if let sz = link.size_bytes {
+                                    Text(ByteFormat.bytes(sz, persianDigits: s.isFA))
+                                        .font(.caption.monospacedDigit().weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                } else if let ext = link.extensionName {
+                                    Text(ext.uppercased())
+                                        .font(.system(size: 9.5, weight: .bold))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 4))
+                                }
+                            }
+                            .padding(.vertical, 3)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if isSelected { selectedURLs.remove(link.url) }
+                                else { selectedURLs.insert(link.url) }
+                            }
+                        }
                     }
                 }
+                .listStyle(.inset(alternatesRowBackgrounds: true))
             }
         }
-        .listStyle(.inset(alternatesRowBackgrounds: true))
     }
 
     private var emptyScanArea: some View {
@@ -703,7 +815,10 @@ public struct ScanSheetView: View {
             include_page_assets: includeAssets,
             include_images: includeImages,
             deduplicate: true,
-            raw_html: mode == .html ? rawHTMLInput : nil
+            raw_html: mode == .html ? rawHTMLInput : nil,
+            max_pages: mode == .webpage ? maxPages : 1,
+            cookies: sessionCookies,
+            referer: sessionReferer
         )
 
         do {
@@ -714,6 +829,8 @@ public struct ScanSheetView: View {
             requiresBrowser = result.requires_browser ?? false
             gateReason = result.gate_reason
             detectedPasswords = result.detected_passwords ?? []
+            isDirectoryIndex = result.is_directory_index ?? false
+            pagesScanned = result.pages_scanned ?? 1
             disabledExtensions.removeAll()
             selectedCategory = nil
             // Pre-select non-duplicate downloadable items automatically!
@@ -723,7 +840,7 @@ public struct ScanSheetView: View {
         }
     }
 
-    private func scanRenderedHTML(finalURL: String, html: String) async {
+    private func scanRenderedHTML(finalURL: String, html: String, cookies: String?) async {
         scanError = nil
         warnings = []
         requiresBrowser = false
@@ -735,7 +852,9 @@ public struct ScanSheetView: View {
             include_page_assets: includeAssets,
             include_images: includeImages,
             deduplicate: true,
-            raw_html: html
+            raw_html: html,
+            cookies: cookies,
+            referer: finalURL
         )
         do {
             let result = try await state.scanPage(url: finalURL, options: opts)
@@ -743,6 +862,8 @@ public struct ScanSheetView: View {
             discoveredLinks = result.links
             warnings = result.warnings
             detectedPasswords = result.detected_passwords ?? []
+            isDirectoryIndex = result.is_directory_index ?? false
+            pagesScanned = result.pages_scanned ?? 1
             disabledExtensions.removeAll()
             selectedCategory = nil
             // Keep target-section or non-duplicate downloadable files pre-selected
@@ -784,20 +905,49 @@ public struct ScanSheetView: View {
         }
     }
 
+    private func applyRenameTemplate(_ link: ScannedLink, index: Int) -> ScannedLink {
+        var copy = link
+        let strip = stripText.trimmingCharacters(in: .whitespacesAndNewlines)
+        var baseName = copy.filename
+        if !strip.isEmpty {
+            baseName = baseName.replacingOccurrences(of: strip, with: "")
+        }
+        let tpl = renameTemplate.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tpl.isEmpty {
+            let ext = (baseName as NSString).pathExtension
+            let stem = (baseName as NSString).deletingPathExtension
+            let idx2 = String(format: "%02d", index)
+            let idx3 = String(format: "%03d", index)
+            baseName = tpl
+                .replacingOccurrences(of: "{index:03}", with: idx3)
+                .replacingOccurrences(of: "{index:02}", with: idx2)
+                .replacingOccurrences(of: "{index}", with: "\(index)")
+                .replacingOccurrences(of: "{name}", with: stem)
+                .replacingOccurrences(of: "{ext}", with: ext)
+        }
+        if !baseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            copy.filename = baseName
+        }
+        return copy
+    }
+
     private func enqueueSelected() async {
-        let toAdd = selectedLinksList
-        guard !toAdd.isEmpty else { return }
+        let rawList = selectedLinksList
+        guard !rawList.isEmpty else { return }
+        let toAdd = rawList.enumerated().map { idx, item in applyRenameTemplate(item, index: idx + 1) }
         isEnqueueing = true
         defer { isEnqueueing = false }
 
         do {
             try await state.enqueueLinks(
                 toAdd,
-                sourcePage: mode == .webpage ? urlInput : nil,
+                sourcePage: mode == .webpage ? urlInput : sessionReferer,
                 destinationDir: (customFolder ?? state.bookmarkManager.folderURL).path,
                 startPaused: !startImmediately,
                 autoCategorize: autoCategorize,
-                passwordHints: detectedPasswords
+                passwordHints: detectedPasswords,
+                cookies: sessionCookies,
+                referer: sessionReferer
             )
             state.showToast(state.strings.addedCountToast(toAdd.count))
             dismiss()

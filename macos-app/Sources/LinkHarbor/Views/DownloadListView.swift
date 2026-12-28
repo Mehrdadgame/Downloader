@@ -1,10 +1,59 @@
 import SwiftUI
 
+private enum DisplayEntry: Identifiable {
+    case single(DownloadItem)
+    case group(stem: String, parts: [DownloadItem])
+
+    var id: String {
+        switch self {
+        case .single(let i): return "s_\(i.id)"
+        case .group(let stem, _): return "g_\(stem.lowercased())"
+        }
+    }
+}
+
 public struct DownloadListView: View {
     @ObservedObject var state: AppState
     @State private var quickURL: String = ""
+    @State private var expandedGroups: Set<String> = []
 
     private var s: L10n { state.strings }
+
+    private var groupedEntries: [DisplayEntry] {
+        var bucketOrder: [String] = []
+        var groups: [String: (stem: String, items: [DownloadItem])] = [:]
+        var singles: [String: DownloadItem] = [:]
+
+        for item in state.filteredItems {
+            if let mp = item.multipartInfo {
+                let key = "g_\(mp.stem.lowercased())"
+                if groups[key] == nil {
+                    groups[key] = (mp.stem, [item])
+                    bucketOrder.append(key)
+                } else {
+                    groups[key]?.items.append(item)
+                }
+            } else {
+                let key = "s_\(item.id)"
+                singles[key] = item
+                bucketOrder.append(key)
+            }
+        }
+
+        return bucketOrder.compactMap { key in
+            if let g = groups[key] {
+                if g.items.count == 1 {
+                    return .single(g.items[0])
+                }
+                let sorted = g.items.sorted { ($0.multipartInfo?.part ?? 0) < ($1.multipartInfo?.part ?? 0) }
+                return .group(stem: g.stem, parts: sorted)
+            }
+            if let item = singles[key] {
+                return .single(item)
+            }
+            return nil
+        }
+    }
 
     public var body: some View {
         if state.filteredItems.isEmpty {
@@ -12,27 +61,148 @@ public struct DownloadListView: View {
         } else {
             ScrollView {
                 LazyVStack(spacing: state.compactRows ? 6 : 10) {
-                    ForEach(state.filteredItems) { item in
-                        DownloadRowView(
-                            item: item,
-                            isSelected: state.selectedDownloadID == item.id,
-                            compact: state.compactRows,
-                            accent: state.accentTheme,
-                            strings: s,
-                            onSelect: { state.selectedDownloadID = item.id },
-                            onPause: { state.pause(id: item.id) },
-                            onResume: { state.resume(id: item.id) },
-                            onRetry: { state.retry(id: item.id) },
-                            onReveal: { state.revealInFinder(item) },
-                            onOpen: { state.openFile(item) },
-                            onExtract: { state.extractArchive(id: item.id) },
-                            isExtracting: state.extractingIDs.contains(item.id),
-                            onCopyURL: { state.copyToClipboard(item.url, feedback: s.copyURL) },
-                            onRemove: { deleteFile in state.remove(id: item.id, deleteFile: deleteFile) }
-                        )
+                    ForEach(groupedEntries) { entry in
+                        switch entry {
+                        case .single(let item):
+                            rowFor(item)
+                        case .group(let stem, let parts):
+                            multiPartGroupCard(stem: stem, parts: parts)
+                        }
                     }
                 }
                 .padding(14)
+            }
+        }
+    }
+
+    private func rowFor(_ item: DownloadItem) -> some View {
+        DownloadRowView(
+            item: item,
+            isSelected: state.selectedDownloadID == item.id,
+            compact: state.compactRows,
+            accent: state.accentTheme,
+            strings: s,
+            onSelect: { state.selectedDownloadID = item.id },
+            onPause: { state.pause(id: item.id) },
+            onResume: { state.resume(id: item.id) },
+            onRetry: { state.retry(id: item.id) },
+            onRefreshLink: { state.refreshLinkTarget = item },
+            onQuickLook: { state.previewWithQuickLook(item) },
+            onReveal: { state.revealInFinder(item) },
+            onOpen: { state.openFile(item) },
+            onExtract: { state.extractArchive(id: item.id) },
+            isExtracting: state.extractingIDs.contains(item.id),
+            onCopyURL: { state.copyToClipboard(item.url, feedback: s.copyURL) },
+            onRemove: { deleteFile in state.remove(id: item.id, deleteFile: deleteFile) }
+        )
+    }
+
+    private func multiPartGroupCard(stem: String, parts: [DownloadItem]) -> some View {
+        let key = stem.lowercased()
+        let isExpanded = expandedGroups.contains(key)
+        let doneCount = parts.filter { $0.status == .completed }.count
+        let totalDownloaded = parts.reduce(UInt64(0)) { $0 + $1.downloaded_bytes }
+        let knownTotal = parts.reduce(UInt64(0)) { $0 + ($1.total_bytes ?? $1.downloaded_bytes) }
+        let totalSpeed = parts.reduce(0.0) { $0 + $1.speed_bps }
+        let frac = knownTotal > 0 ? min(1.0, Double(totalDownloaded) / Double(knownTotal)) : (Double(doneCount) / Double(max(1, parts.count)))
+        let allDone = doneCount == parts.count
+        let part1 = parts.first(where: { ($0.multipartInfo?.part ?? 0) == 1 }) ?? parts.first
+
+        return VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(FileCategory.archives.tintColor.opacity(0.16))
+                        .frame(width: 44, height: 44)
+                    Image(systemName: "archivebox.fill")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(FileCategory.archives.tintColor)
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        Text(stem)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text("\(doneCount)/\(parts.count) \(s.partsLabel)")
+                            .font(.system(size: 10, weight: .bold).monospacedDigit())
+                            .foregroundStyle(allDone ? .green : state.accentTheme.primaryColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background((allDone ? Color.green : state.accentTheme.primaryColor).opacity(0.13), in: Capsule())
+                        Spacer()
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if !allDone {
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.primary.opacity(0.08))
+                                Capsule().fill(state.accentTheme.gradient)
+                                    .frame(width: max(0, geo.size.width * frac))
+                            }
+                        }
+                        .frame(height: 5.5)
+                    }
+
+                    HStack {
+                        Text("\(ByteFormat.bytes(totalDownloaded, persianDigits: s.isFA)) / \(ByteFormat.bytes(knownTotal, persianDigits: s.isFA))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if totalSpeed > 1 {
+                            Text(ByteFormat.speed(totalSpeed, persianDigits: s.isFA))
+                                .font(.caption.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(state.accentTheme.primaryColor)
+                        }
+                    }
+                }
+
+                HStack(spacing: 4) {
+                    if allDone, let p1 = part1 {
+                        Button {
+                            state.extractArchive(id: p1.id)
+                        } label: {
+                            Label(s.extractPart1, systemImage: "archivebox.fill")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(state.accentTheme.primaryColor)
+                        .controlSize(.small)
+                    } else {
+                        Button {
+                            for p in parts where p.status == .paused || p.status == .failed { state.resume(id: p.id) }
+                        } label: { Image(systemName: "play.fill").frame(width: 24, height: 24) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        Button {
+                            for p in parts where p.status.isActive || p.status == .queued { state.pause(id: p.id) }
+                        } label: { Image(systemName: "pause.fill").frame(width: 24, height: 24) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .background(Color(nsColor: .controlBackgroundColor).opacity(0.82), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(FileCategory.archives.tintColor.opacity(0.32), lineWidth: 1))
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if isExpanded { expandedGroups.remove(key) }
+                else { expandedGroups.insert(key) }
+            }
+
+            if isExpanded {
+                VStack(spacing: 5) {
+                    ForEach(parts) { p in
+                        rowFor(p)
+                            .padding(.leading, 18)
+                    }
+                }
             }
         }
     }
@@ -66,21 +236,16 @@ public struct DownloadListView: View {
                     .environment(\.layoutDirection, .leftToRight)
                     .onSubmit { submitQuickURL() }
 
-                Button(s.scanButton) {
-                    submitQuickURL()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(state.accentTheme.primaryColor)
-                .controlSize(.regular)
+                Button(s.scanButton) { submitQuickURL() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(state.accentTheme.primaryColor)
+                    .controlSize(.regular)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: 500)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-            )
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
             .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
         }
         .padding(32)
@@ -104,6 +269,8 @@ public struct DownloadRowView: View {
     let onPause: () -> Void
     let onResume: () -> Void
     let onRetry: () -> Void
+    let onRefreshLink: () -> Void
+    let onQuickLook: () -> Void
     let onReveal: () -> Void
     let onOpen: () -> Void
     let onExtract: () -> Void
@@ -151,12 +318,10 @@ public struct DownloadRowView: View {
                     statusPill
                 }
 
-                // Segmented / smooth progress bar
                 if item.status != .completed {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color.primary.opacity(0.08))
+                            Capsule().fill(Color.primary.opacity(0.08))
                             Capsule()
                                 .fill(progressFill)
                                 .frame(width: max(0, geo.size.width * item.progressFraction))
@@ -181,7 +346,7 @@ public struct DownloadRowView: View {
                     Spacer()
 
                     if item.status.isActive {
-                        Text(ByteFormat.speed(item.speed_bps))
+                        Text(ByteFormat.speed(item.speed_bps, persianDigits: strings.isFA))
                             .font(.caption.monospacedDigit().weight(.semibold))
                             .foregroundStyle(accent.primaryColor)
                         if item.eta_seconds != nil {
@@ -199,7 +364,6 @@ public struct DownloadRowView: View {
                 }
             }
 
-            // Inline controls
             HStack(spacing: 4) {
                 if item.status.isActive || item.status == .queued {
                     iconButton("pause.fill", help: strings.pause, action: onPause)
@@ -207,6 +371,7 @@ public struct DownloadRowView: View {
                     iconButton("play.fill", help: strings.resume, action: onResume)
                 } else if item.status == .failed || item.status == .canceled {
                     iconButton("arrow.clockwise", help: strings.retry, action: onRetry)
+                    iconButton("link.badge.plus", help: strings.refreshLink, action: onRefreshLink)
                 } else if item.status == .completed {
                     if item.isExtractableArchive {
                         if isExtracting {
@@ -215,12 +380,13 @@ public struct DownloadRowView: View {
                             iconButton("archivebox.fill", help: strings.extractShort, action: onExtract)
                         }
                     }
+                    iconButton("eye", help: strings.quickLook, action: onQuickLook)
                     iconButton("arrow.up.forward.square", help: strings.openFile, action: onOpen)
                 }
 
                 iconButton("folder", help: strings.revealInFinder, action: onReveal)
             }
-            .opacity(isHovering || isSelected || item.status.isActive ? 1.0 : 0.45)
+            .opacity(isHovering || isSelected || item.status.isActive ? 1.0 : 0.48)
         }
         .padding(.horizontal, compact ? 10 : 14)
         .padding(.vertical, compact ? 8 : 11)
@@ -238,6 +404,7 @@ public struct DownloadRowView: View {
         .contextMenu {
             if item.status == .completed {
                 Button(strings.openFile, action: onOpen)
+                Button(strings.quickLook, action: onQuickLook)
                 if item.isExtractableArchive {
                     Button(strings.extractToFolder, action: onExtract)
                 }
@@ -248,8 +415,10 @@ public struct DownloadRowView: View {
                 Button(strings.pause, action: onPause)
             } else if item.status == .paused {
                 Button(strings.resume, action: onResume)
+                Button(strings.refreshLink, action: onRefreshLink)
             } else if item.status == .failed || item.status == .canceled {
                 Button(strings.retry, action: onRetry)
+                Button(strings.refreshLink, action: onRefreshLink)
             }
             Button(strings.copyURL, action: onCopyURL)
             Divider()
@@ -264,10 +433,7 @@ public struct DownloadRowView: View {
             .foregroundStyle(item.status == .downloading ? accent.primaryColor : item.status.badgeColor)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(
-                (item.status == .downloading ? accent.primaryColor : item.status.badgeColor).opacity(0.13),
-                in: Capsule()
-            )
+            .background((item.status == .downloading ? accent.primaryColor : item.status.badgeColor).opacity(0.13), in: Capsule())
     }
 
     private var progressFill: AnyShapeStyle {
@@ -281,13 +447,13 @@ public struct DownloadRowView: View {
 
     private var progressSummary: String {
         if item.status == .completed {
-            return ByteFormat.bytes(item.total_bytes ?? item.downloaded_bytes)
+            return ByteFormat.bytes(item.total_bytes ?? item.downloaded_bytes, persianDigits: strings.isFA)
         }
         if let total = item.total_bytes, total > 0 {
             let pct = Int((item.progressFraction * 100).rounded())
-            return "\(ByteFormat.bytes(item.downloaded_bytes)) / \(ByteFormat.bytes(total)) (\(pct)%)"
+            return "\(ByteFormat.bytes(item.downloaded_bytes, persianDigits: strings.isFA)) / \(ByteFormat.bytes(total, persianDigits: strings.isFA)) (\(pct)%)"
         }
-        return ByteFormat.bytes(item.downloaded_bytes)
+        return ByteFormat.bytes(item.downloaded_bytes, persianDigits: strings.isFA)
     }
 
     private func iconButton(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {

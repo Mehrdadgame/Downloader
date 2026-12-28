@@ -38,13 +38,12 @@
 ---
 
 ## Features / امکانات
-- **Smart Page Link Scanner** — Paste a webpage URL (supports `#fragment` sections like `#dlbox`), multiple direct URLs, or raw HTML; extracts real download links while filtering trackers and page boilerplate.
+- **Smart Page Link Scanner** — Paste a webpage URL (supports `#fragment` sections like `#dlbox`), multiple direct URLs, raw HTML, `Index of /` directories, or multi-page pagination (`1–10` pages). Includes batch rename templates (`{index:02}-{name}.{ext}`) and thumbnail grid preview for images.
 - **Toggleable File-Type Chips** — Turn extensions like `.RAR`, `.ZIP`, `.PDF`, `.MP4`, `.JPG` on or off with live counts and sizes so only your target files are downloaded.
-- **Built-in Interactive Browser (`WKWebView`)** — Opens JS-rendered or verification-gated download boxes directly inside a visible window; click links to download directly or extract the rendered DOM with one click (never bypasses site protections).
-- **Turbo Rust Download Engine** — HTTP/2 adaptive flow windows (`4 MB / 16 MB`), dynamic work-stealing chunk splitting, up to **10 concurrent downloads × 16 parallel connections**, `256 KB` write batching, persistent Pause/Resume across restarts, global speed limiter, auto-retry, and SHA-256 verification.
-- **Archive Extraction & Password Hints** — Extracts `.zip` (including AES-256), `.tar`, `.tar.gz` natively in Rust, and uses bundled `unar` for `.rar`, `.part1.rar`, `.7z`, and encrypted archives. Detects password hints printed on the source page and supports a saved passwords list (no brute-forcing).
-- **5 Languages (English Default)** — Automatically uses your macOS primary language if supported (**English**, **فارسی (RTL)**, **简体中文**, **Deutsch**, **Français**); otherwise defaults to **English**.
-- **Native macOS UX & Themes** — Translucent `NavigationSplitView`, live bandwidth sparkline, Menu Bar companion, Drag & Drop, respectful clipboard banner, System/Light/Dark appearance, and 5 accent palettes.
+- **Built-in Interactive Browser (`WKWebView`)** — Opens JS-rendered or authenticated download pages in a visible window, transfers session cookies/referer cleanly to the Rust engine, and extracts the rendered DOM or clicked downloads directly (never bypasses site protections).
+- **Turbo Rust Download Engine** — HTTP/2 adaptive flow windows (`4 MB / 16 MB`), dynamic work-stealing chunk splitting (up to **10×16 connections**), `256 KB` write batching, HTTP/SOCKS5 proxy support, **Refresh Expired Link** (resume without losing downloaded bytes), persistent Pause/Resume, offline auto-pause (`NWPathMonitor`), scheduler + post-queue quit, and SHA-256 verification.
+- **Multi-Part Grouping & Archive Extraction** — Collapses split archives (`.part01.rar`..`.part13.rar`, `.001`..`.00N`) into one card and auto-extracts from Part 1 only after every part completes. Extracts `.zip` (AES-256) and `.tar.gz` natively in Rust plus bundled `unar` (`LGPL-2.1`) for `.rar`/`.7z`. Detects password hints printed on the source page or saved list.
+- **Browser Extension & Native macOS UX** — Includes a Manifest V3 extension (`browser-extension/`) using the `linkharbor://` URL scheme, Quick Look (`Space`), actionable notifications (`Open` / `Reveal` / `Extract`), GitHub Releases update checker, Homebrew cask template (`packaging/homebrew/linkharbor.rb`), and 5 languages (**English** default, **فارسی RTL**, **简体中文**, **Deutsch**, **Français**).
 
 ---
 

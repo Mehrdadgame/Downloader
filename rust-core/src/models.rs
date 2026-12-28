@@ -75,6 +75,12 @@ pub struct DownloadItem {
     pub password_hints: Vec<String>,
     #[serde(default)]
     pub extracted_path: Option<String>,
+    #[serde(default)]
+    pub cookies: Option<String>,
+    #[serde(default)]
+    pub referer: Option<String>,
+    #[serde(default)]
+    pub custom_headers: Option<std::collections::HashMap<String, String>>,
     pub created_at: DateTime<Utc>,
     pub completed_at: Option<DateTime<Utc>>,
 }
@@ -114,6 +120,12 @@ pub struct ScanOptions {
     pub user_agent: Option<String>,
     #[serde(default)]
     pub timeout_seconds: Option<u64>,
+    #[serde(default)]
+    pub max_pages: Option<usize>,
+    #[serde(default)]
+    pub cookies: Option<String>,
+    #[serde(default)]
+    pub referer: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -131,6 +143,9 @@ impl Default for ScanOptions {
             categories: None,
             user_agent: None,
             timeout_seconds: Some(25),
+            max_pages: Some(1),
+            cookies: None,
+            referer: None,
         }
     }
 }
@@ -150,6 +165,10 @@ pub struct ScanResult {
     pub target_fragment: Option<String>,
     #[serde(default)]
     pub detected_passwords: Vec<String>,
+    #[serde(default)]
+    pub pages_scanned: usize,
+    #[serde(default)]
+    pub is_directory_index: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -192,6 +211,8 @@ pub struct EngineConfig {
     pub default_extract_dir: Option<String>,
     #[serde(default)]
     pub saved_passwords: Vec<String>,
+    #[serde(default)]
+    pub proxy_url: Option<String>,
 }
 
 fn default_max_concurrent() -> usize {
@@ -233,6 +254,12 @@ pub struct EnqueueItemInput {
     pub content_type: Option<String>,
     #[serde(default)]
     pub password_hints: Vec<String>,
+    #[serde(default)]
+    pub cookies: Option<String>,
+    #[serde(default)]
+    pub referer: Option<String>,
+    #[serde(default)]
+    pub custom_headers: Option<std::collections::HashMap<String, String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

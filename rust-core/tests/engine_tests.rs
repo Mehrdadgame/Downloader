@@ -226,6 +226,7 @@ fn end_to_end_scan_and_segmented_download_integrity() {
         delete_archive_after_extract: false,
         default_extract_dir: None,
         saved_passwords: Vec::new(),
+        proxy_url: None,
     };
 
     let rt = tokio::runtime::Runtime::new().expect("rt");
@@ -266,6 +267,7 @@ fn end_to_end_scan_and_segmented_download_integrity() {
         delete_archive_after_extract: false,
         default_extract_dir: None,
         saved_passwords: Vec::new(),
+        proxy_url: None,
     })
     .unwrap();
     let cfg_c = std::ffi::CString::new(cfg_json).unwrap();
@@ -282,6 +284,9 @@ fn end_to_end_scan_and_segmented_download_integrity() {
             expected_size: None,
             content_type: None,
             password_hints: Vec::new(),
+            cookies: None,
+            referer: None,
+            custom_headers: None,
         }],
         destination_dir: None,
         start_paused: false,
@@ -421,6 +426,7 @@ fn dynamic_work_stealing_large_file_integrity() {
         delete_archive_after_extract: false,
         default_extract_dir: None,
         saved_passwords: Vec::new(),
+        proxy_url: None,
     }).unwrap();
     let cfg_c = std::ffi::CString::new(cfg_json).unwrap();
     let handle = linkharbor_core::lh_engine_new(state_c.as_ptr(), cfg_c.as_ptr());
@@ -435,6 +441,9 @@ fn dynamic_work_stealing_large_file_integrity() {
             expected_size: None,
             content_type: None,
             password_hints: Vec::new(),
+            cookies: None,
+            referer: None,
+            custom_headers: None,
         }],
         destination_dir: None,
         start_paused: false,
@@ -524,4 +533,34 @@ fn extracts_password_hints_and_decrypts_zip_archive() {
     let extracted_dir = std::path::PathBuf::from(res_ok.extracted_path.unwrap());
     let text = std::fs::read_to_string(extracted_dir.join("hello.txt")).expect("read extracted");
     assert_eq!(text, "Salam LinkHarbor!");
+}
+
+#[test]
+fn detects_index_of_and_pagination_urls() {
+    let dir_html = r#"
+        <html><head><title>Index of /releases/</title></head>
+        <body><h1>Index of /releases/</h1><pre>
+        <a href="?C=N;O=D">Name</a>
+        <a href="../">Parent Directory</a>
+        <a href="app-1.0.dmg">app-1.0.dmg</a>
+        <a href="notes.tar.gz">notes.tar.gz</a>
+        <a href="subfolder/">subfolder/</a>
+        </pre></body></html>
+    "#;
+    let base = url::Url::parse("https://files.example.org/releases/").unwrap();
+    assert!(scraper::is_directory_index_html(dir_html));
+    let dir_links = scraper::extract_directory_index_links(dir_html, &base, &HashSet::new());
+    let names: Vec<&str> = dir_links.iter().map(|l| l.filename.as_str()).collect();
+    assert_eq!(names, vec!["app-1.0.dmg", "notes.tar.gz"]);
+
+    let page_html = r#"
+        <html><body>
+          <a href="/list?page=2" rel="next">Next</a>
+          <a href="https://other.org/list?page=3">External</a>
+        </body></html>
+    "#;
+    let list_base = url::Url::parse("https://files.example.org/list").unwrap();
+    let nexts = scraper::discover_pagination_urls(page_html, &list_base, Some("files.example.org"));
+    assert_eq!(nexts.len(), 1);
+    assert_eq!(nexts[0].as_str(), "https://files.example.org/list?page=2");
 }

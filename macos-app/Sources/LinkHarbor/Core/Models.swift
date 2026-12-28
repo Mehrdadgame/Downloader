@@ -81,8 +81,33 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
     public let sha256: String?
     public let password_hints: [String]?
     public let extracted_path: String?
+    public let cookies: String?
+    public let referer: String?
     public let created_at: String
     public let completed_at: String?
+
+    /// Returns `(groupStem, partNumber)` for split archives like `Archive.part01.rar` or `file.7z.002`.
+    public var multipartInfo: (stem: String, part: Int)? {
+        let lower = filename.lowercased()
+        if let range = lower.range(of: ".part", options: .backwards) {
+            let rest = lower[range.upperBound...]
+            if let dot = rest.firstIndex(of: ".") {
+                let num = rest[..<dot]
+                let ext = rest[rest.index(after: dot)...]
+                if ["rar", "zip", "7z"].contains(String(ext)), !num.isEmpty, num.allSatisfy(\.isNumber), let n = Int(num) {
+                    let stem = String(filename[..<filename.index(filename.startIndex, offsetBy: lower.distance(from: lower.startIndex, to: range.lowerBound))])
+                    return (stem, n)
+                }
+            }
+        }
+        if let dot = filename.lastIndex(of: ".") {
+            let ext = filename[filename.index(after: dot)...]
+            if ext.count == 3 && ext.allSatisfy(\.isNumber), let n = Int(ext), n >= 1 {
+                return (String(filename[..<dot]), n)
+            }
+        }
+        return nil
+    }
 
     public var isExtractableArchive: Bool {
         let lower = filename.lowercased()
@@ -154,6 +179,9 @@ public struct ScanOptions: Codable, Sendable {
     public var categories: [FileCategory]?
     public var user_agent: String?
     public var timeout_seconds: UInt64?
+    public var max_pages: Int?
+    public var cookies: String?
+    public var referer: String?
 
     public init(
         include_page_assets: Bool = false,
@@ -163,7 +191,10 @@ public struct ScanOptions: Codable, Sendable {
         regex_filter: String? = nil,
         categories: [FileCategory]? = nil,
         user_agent: String? = nil,
-        timeout_seconds: UInt64? = 25
+        timeout_seconds: UInt64? = 25,
+        max_pages: Int? = 1,
+        cookies: String? = nil,
+        referer: String? = nil
     ) {
         self.include_page_assets = include_page_assets
         self.include_images = include_images
@@ -173,6 +204,9 @@ public struct ScanOptions: Codable, Sendable {
         self.categories = categories
         self.user_agent = user_agent
         self.timeout_seconds = timeout_seconds
+        self.max_pages = max_pages
+        self.cookies = cookies
+        self.referer = referer
     }
 }
 
@@ -186,6 +220,8 @@ public struct ScanResult: Codable, Sendable {
     public let gate_reason: String?
     public let target_fragment: String?
     public let detected_passwords: [String]?
+    public let pages_scanned: Int?
+    public let is_directory_index: Bool?
 }
 
 public struct ProbeInfo: Codable, Sendable {
@@ -214,6 +250,7 @@ public struct EngineConfig: Codable, Equatable, Sendable {
     public var delete_archive_after_extract: Bool?
     public var default_extract_dir: String?
     public var saved_passwords: [String]?
+    public var proxy_url: String?
 
     public static func defaultConfig(downloadDir: String) -> EngineConfig {
         EngineConfig(
@@ -223,13 +260,14 @@ public struct EngineConfig: Codable, Equatable, Sendable {
             speed_limit_bps: 0,
             auto_categorize_folders: true,
             max_retries: 3,
-            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) LinkHarbor/1.0",
+            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 (KHTML, like Gecko) LinkHarbor/1.1",
             verify_checksum_on_complete: true,
             start_immediately: true,
             auto_extract_archives: false,
             delete_archive_after_extract: false,
             default_extract_dir: nil,
-            saved_passwords: []
+            saved_passwords: [],
+            proxy_url: nil
         )
     }
 }
@@ -242,6 +280,8 @@ public struct EnqueueItemInput: Codable, Sendable {
     public let expected_size: UInt64?
     public let content_type: String?
     public let password_hints: [String]?
+    public let cookies: String?
+    public let referer: String?
 }
 
 public struct ExtractRequest: Codable, Sendable {
@@ -320,17 +360,41 @@ public enum SidebarFilter: Hashable, Identifiable {
     }
 }
 
+public enum PostQueueAction: String, CaseIterable, Identifiable, Codable {
+    case none
+    case quitApp
+
+    public var id: String { rawValue }
+}
+
 public enum ByteFormat {
-    public static func bytes(_ count: UInt64) -> String {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        formatter.allowedUnits = [.useBytes, .useKB, .useMB, .useGB, .useTB]
-        return formatter.string(fromByteCount: Int64(min(count, UInt64(Int64.max))))
+    /// Uses clean Latin digits (`97.4 MB`) when UI language is non-Persian so macOS Persian system locale
+    /// doesn't leak Persian numerals into English/German/French/Chinese views.
+    public static func bytes(_ count: UInt64, persianDigits: Bool = false) -> String {
+        let clamped = Double(count)
+        let units = ["B", "KB", "MB", "GB", "TB"]
+        var value = clamped
+        var idx = 0
+        while value >= 1000.0 && idx < units.count - 1 {
+            value /= 1000.0
+            idx += 1
+        }
+        let formatted: String
+        if idx == 0 {
+            formatted = "\(Int(value)) B"
+        } else {
+            formatted = String(format: value >= 100 ? "%.0f %@" : "%.1f %@", value, units[idx])
+        }
+        if persianDigits {
+            let map: [Character: Character] = ["0": "۰", "1": "۱", "2": "۲", "3": "۳", "4": "۴", "5": "۵", "6": "۶", "7": "۷", "8": "۸", "9": "۹"]
+            return String(formatted.map { map[$0] ?? $0 })
+        }
+        return formatted
     }
 
-    public static func speed(_ bps: Double) -> String {
-        guard bps > 1 else { return "0 KB/s" }
-        return "\(bytes(UInt64(bps)))/s"
+    public static func speed(_ bps: Double, persianDigits: Bool = false) -> String {
+        guard bps > 1 else { return persianDigits ? "۰ KB/s" : "0 KB/s" }
+        return "\(bytes(UInt64(bps), persianDigits: persianDigits))/s"
     }
 
     public static func eta(_ seconds: Double?) -> String {

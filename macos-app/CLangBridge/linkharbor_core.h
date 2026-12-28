@@ -52,6 +52,15 @@ char *lh_verify_sha256(EngineHandle *handle, const char *id);
 /// explicit password candidates (manual password, source-page hints, and saved passwords).
 char *lh_extract_archive(EngineHandle *handle, const char *request_json);
 
+/// Replace an expired download URL (and optional fresh cookies) while preserving
+/// existing partial file bytes and segment offsets, then queue it for immediate resume.
+char *lh_refresh_download_url(
+    EngineHandle *handle,
+    const char *id,
+    const char *new_url,
+    const char *cookies
+);
+
 /// Update engine configuration (`EngineConfig` JSON).
 char *lh_update_config(EngineHandle *handle, const char *config_json);
 

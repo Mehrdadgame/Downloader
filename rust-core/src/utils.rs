@@ -331,6 +331,34 @@ pub fn part_path_for(target: &Path) -> PathBuf {
     PathBuf::from(os)
 }
 
+/// Detect multi-part archive group key and part number (e.g. `Game.part03.rar` -> `("Game", 3)`, `arch.7z.002` -> `("arch.7z", 2)`).
+pub fn multipart_info(filename: &str) -> Option<(String, u32)> {
+    let lower = filename.to_ascii_lowercase();
+    if let Some(pos) = lower.rfind(".part") {
+        let rest = &lower[pos + 5..];
+        if let Some((num_str, ext)) = rest.split_once('.') {
+            if matches!(ext, "rar" | "zip" | "7z")
+                && !num_str.is_empty()
+                && num_str.chars().all(|c| c.is_ascii_digit())
+            {
+                if let Ok(n) = num_str.parse::<u32>() {
+                    return Some((filename[..pos].to_string(), n));
+                }
+            }
+        }
+    }
+    if let Some((stem, ext)) = filename.rsplit_once('.') {
+        if ext.len() == 3 && ext.chars().all(|c| c.is_ascii_digit()) {
+            if let Ok(n) = ext.parse::<u32>() {
+                if n >= 1 {
+                    return Some((stem.to_string(), n));
+                }
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -361,5 +389,13 @@ mod tests {
         assert_eq!(classify_category(Some("tar"), None), FileCategory::Archives);
         assert_eq!(classify_category(Some("dmg"), None), FileCategory::Software);
         assert_eq!(classify_category(None, Some("audio/mpeg")), FileCategory::Audio);
+    }
+
+    #[test]
+    fn parses_multipart_archives() {
+        assert_eq!(multipart_info("Game.part01.rar"), Some(("Game".to_string(), 1)));
+        assert_eq!(multipart_info("Game.part13.rar"), Some(("Game".to_string(), 13)));
+        assert_eq!(multipart_info("backup.7z.002"), Some(("backup.7z".to_string(), 2)));
+        assert_eq!(multipart_info("single.rar"), None);
     }
 }
