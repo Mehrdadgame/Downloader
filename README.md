@@ -22,11 +22,11 @@
 ---
 
 <p align="center">
-  <img src="assets/demo.gif" width="900" alt="LinkHarbor demo: scan page, toggle file types, parallel work-stealing downloads" />
+  <img src="assets/demo.gif" width="900" alt="LinkHarbor v1.2.2 demo: smart scanner, file-type chips, batch rename, parallel work-stealing downloads, multi-part grouping, and one-click AI MCP setup" />
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" width="900" alt="LinkHarbor macOS screenshot" />
+  <img src="assets/screenshot.png" width="900" alt="LinkHarbor v1.2.2 macOS main window with AI badge, multi-part grouping, and work-stealing segments" />
 </p>
 
 ## Download Latest / دانلود آخرین نسخه
@@ -53,8 +53,12 @@
 
 Let **Antigravity**, **Claude Code / Desktop**, **Codex CLI**, or **Cursor** scan pages, download files, verify `SHA-256`, and extract archives directly inside LinkHarbor. On first launch, a **One-Click Connect Wizard** lets you connect/disconnect any supported harness without editing JSON/TOML files manually (also accessible via **Settings → AI / MCP → One-Click Connect Wizard**). Full guide: [docs/AI_MCP.md](docs/AI_MCP.md).
 
+<p align="center">
+  <img src="assets/ai-wizard.png" width="840" alt="LinkHarbor One-Click AI Harness Connect Wizard for Antigravity, Codex CLI, Claude Desktop, Claude Code, and Cursor" />
+</p>
+
 ```bash
-# Claude Code
+# Claude Code (or just click Connect in the first-launch wizard)
 claude mcp add linkharbor -- /Applications/LinkHarbor.app/Contents/Helpers/linkharbor-mcp
 ```
 
@@ -72,7 +76,7 @@ make test
 make app
 
 # Package DMG + ZIP + SHA-256 checksums
-bash scripts/make_release.sh 1.0.0
+bash scripts/make_release.sh 1.2.2
 ```
 
 > **Note:** New GitHub Releases are built and uploaded automatically via [.github/workflows/release.yml](.github/workflows/release.yml) whenever a tag matching `v*` (e.g. `v1.0.1`) is pushed.
