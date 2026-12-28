@@ -502,20 +502,20 @@ fn extracts_password_hints_and_decrypts_zip_archive() {
     assert!(hints.contains(&"SecretZip42!".to_string()), "hints: {:?}", hints);
     assert!(hints.contains(&"www.example-site.ir".to_string()), "hints: {:?}", hints);
 
-    // 2. Create a password-protected ZIP with macOS `/usr/bin/zip -P` and verify pure-Rust extraction
+    // 2. Create a password-protected AES-256 ZIP in pure Rust (works identically on macOS, Windows, and Linux!)
     let temp = TempDir::new().expect("tempdir");
-    let src_file = temp.path().join("hello.txt");
-    std::fs::write(&src_file, "Salam LinkHarbor!").expect("write src");
     let zip_path = temp.path().join("secret.zip");
-    let status = std::process::Command::new("/usr/bin/zip")
-        .arg("-j")
-        .arg("-P")
-        .arg("www.myportal.ir")
-        .arg(&zip_path)
-        .arg(&src_file)
-        .status()
-        .expect("run zip");
-    assert!(status.success(), "zip failed");
+    {
+        use std::io::Write;
+        let file = std::fs::File::create(&zip_path).expect("create zip");
+        let mut zw = zip::ZipWriter::new(file);
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated)
+            .with_aes_encryption(zip::AesMode::Aes256, "www.myportal.ir");
+        zw.start_file("hello.txt", opts).expect("start file");
+        zw.write_all(b"Salam LinkHarbor!").expect("write entry");
+        zw.finish().expect("finish zip");
+    }
 
     // Wrong hints -> must report needs_password = true
     let out_wrong = temp.path().join("out_wrong");
@@ -581,10 +581,20 @@ fn detects_index_of_and_pagination_urls() {
 #[test]
 fn mcp_path_safety_and_authenticated_bridge() {
     use linkharbor_core::mcp_bridge;
-    assert!(mcp_bridge::validate_safe_destination("/etc/passwd", "/tmp").is_err());
-    assert!(mcp_bridge::validate_safe_destination("/tmp/../etc", "/tmp").is_err());
+    #[cfg(unix)]
+    {
+        assert!(mcp_bridge::validate_safe_destination("/etc/passwd", "/tmp").is_err());
+        assert!(mcp_bridge::validate_safe_destination("/tmp/../etc", "/tmp").is_err());
+        assert!(mcp_bridge::validate_safe_destination("/tmp/lh_safe_test", "/tmp").is_ok());
+    }
+    #[cfg(windows)]
+    {
+        assert!(mcp_bridge::validate_safe_destination(r"C:\Windows\System32", r"C:\Temp").is_err());
+        assert!(mcp_bridge::validate_safe_destination(r"C:\Program Files\Test", r"C:\Temp").is_err());
+        assert!(mcp_bridge::validate_safe_destination(r"C:\Temp\..\Windows", r"C:\Temp").is_err());
+        assert!(mcp_bridge::validate_safe_destination(r"C:\Temp\lh_safe_test", r"C:\Temp").is_ok());
+    }
     assert!(mcp_bridge::validate_safe_destination("~/.ssh/id_rsa", "/tmp").is_err());
-    assert!(mcp_bridge::validate_safe_destination("/tmp/lh_safe_test", "/tmp").is_ok());
     assert!(mcp_bridge::secure_eq("abc123", "abc123"));
     assert!(!mcp_bridge::secure_eq("abc123", "abc124"));
 

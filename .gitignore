@@ -6,3 +6,7 @@ macos-app/.build/
 *.xcworkspace
 DerivedData/
 /tmp/
+windows-app/src-tauri/target/
+windows-app/src-tauri/gen/
+windows-app/src-tauri/binaries/*.exe
+dist-win/

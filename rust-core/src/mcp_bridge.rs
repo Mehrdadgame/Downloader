@@ -42,15 +42,23 @@ pub fn remove_bridge_info(state_dir: &Path) {
     let _ = fs::remove_file(state_dir.join(BRIDGE_INFO_FILE));
 }
 
+fn user_home_dir() -> Option<PathBuf> {
+    std::env::var("HOME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| std::env::var("USERPROFILE").ok().filter(|s| !s.trim().is_empty()))
+        .map(PathBuf::from)
+}
+
 /// Validate destination path requested by an AI harness (blocks traversal and sensitive dirs).
 pub fn validate_safe_destination(raw: &str, default_dir: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Ok(default_dir.to_string());
     }
-    let expanded = if let Some(rest) = trimmed.strip_prefix("~/") {
-        if let Ok(home) = std::env::var("HOME") {
-            PathBuf::from(home).join(rest)
+    let expanded = if let Some(rest) = trimmed.strip_prefix("~/").or_else(|| trimmed.strip_prefix("~\\")) {
+        if let Some(home) = user_home_dir() {
+            home.join(rest)
         } else {
             PathBuf::from(trimmed)
         }
@@ -67,7 +75,7 @@ pub fn validate_safe_destination(raw: &str, default_dir: &str) -> Result<String,
         return Err("destination_dir must not contain '..' path traversal.".to_string());
     }
     let s = expanded.to_string_lossy();
-    let blocked_prefixes = [
+    let blocked_unix = [
         "/etc",
         "/System",
         "/Library",
@@ -77,7 +85,7 @@ pub fn validate_safe_destination(raw: &str, default_dir: &str) -> Result<String,
         "/var",
         "/private/etc",
     ];
-    if blocked_prefixes
+    if blocked_unix
         .iter()
         .any(|p| s.as_ref() == *p || s.starts_with(&format!("{}/", p)))
     {
@@ -86,8 +94,26 @@ pub fn validate_safe_destination(raw: &str, default_dir: &str) -> Result<String,
             s
         ));
     }
-    // Block hidden dotfiles/dirs inside $HOME like ~/.ssh, ~/.gnupg, ~/.aws, ~/.config
-    if let Ok(home) = std::env::var("HOME") {
+    // Block Windows system directories case-insensitively (even when validated cross-platform)
+    let norm_win = s.replace('/', "\\").to_ascii_lowercase();
+    let win_prefixes = [
+        "c:\\windows",
+        "c:\\program files",
+        "c:\\program files (x86)",
+        "c:\\programdata",
+        "c:\\system volume information",
+    ];
+    if win_prefixes
+        .iter()
+        .any(|p| norm_win == *p || norm_win.starts_with(&format!("{}\\", p)))
+    {
+        return Err(format!(
+            "Refusing to write to sensitive system path '{}'.",
+            s
+        ));
+    }
+    // Block hidden dotfiles/dirs inside home directory like ~/.ssh, ~/.gnupg, ~/.aws, ~/.config
+    if let Some(home) = user_home_dir() {
         if let Ok(rel) = expanded.strip_prefix(&home) {
             if let Some(Component::Normal(first)) = rel.components().next() {
                 let first_s = first.to_string_lossy();

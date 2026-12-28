@@ -7,6 +7,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+fn user_home_dir() -> Option<PathBuf> {
+    std::env::var("HOME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| std::env::var("USERPROFILE").ok().filter(|s| !s.trim().is_empty()))
+        .map(PathBuf::from)
+}
+
 fn discover_state_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Ok(custom) = std::env::var("LINKHARBOR_STATE_DIR") {
@@ -14,12 +22,32 @@ fn discover_state_dirs() -> Vec<PathBuf> {
             dirs.push(PathBuf::from(custom));
         }
     }
-    if let Ok(home) = std::env::var("HOME") {
-        let h = PathBuf::from(home);
-        // Sandboxed macOS App Container path (checked first!)
-        dirs.push(h.join("Library/Containers/com.linkharbor.app/Data/Library/Application Support/LinkHarbor"));
-        // Non-sandboxed fallback path
-        dirs.push(h.join("Library/Application Support/LinkHarbor"));
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            dirs.push(PathBuf::from(appdata).join("LinkHarbor"));
+        }
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            dirs.push(PathBuf::from(local).join("LinkHarbor"));
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(h) = user_home_dir() {
+            // Sandboxed macOS App Container path (checked first!)
+            dirs.push(h.join("Library/Containers/com.linkharbor.app/Data/Library/Application Support/LinkHarbor"));
+            // Non-sandboxed fallback path
+            dirs.push(h.join("Library/Application Support/LinkHarbor"));
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
+            dirs.push(PathBuf::from(xdg).join("LinkHarbor"));
+        }
+        if let Some(h) = user_home_dir() {
+            dirs.push(h.join(".local/share/LinkHarbor"));
+        }
     }
     dirs
 }
@@ -75,15 +103,15 @@ fn standalone_state_dir() -> PathBuf {
     }
     dirs.last()
         .cloned()
-        .unwrap_or_else(|| PathBuf::from("/tmp/LinkHarbor"))
+        .unwrap_or_else(|| std::env::temp_dir().join("LinkHarbor"))
 }
 
 fn create_standalone_manager(rt: &tokio::runtime::Handle) -> Result<Arc<DownloadManager>, String> {
     let state_dir = standalone_state_dir();
     let store = StateStore::new(&state_dir)?;
-    let dl_dir = std::env::var("HOME")
-        .map(|h| PathBuf::from(h).join("Downloads/LinkHarbor").to_string_lossy().into_owned())
-        .unwrap_or_else(|_| state_dir.join("Downloads").to_string_lossy().into_owned());
+    let dl_dir = user_home_dir()
+        .map(|h| h.join("Downloads").join("LinkHarbor").to_string_lossy().into_owned())
+        .unwrap_or_else(|| state_dir.join("Downloads").to_string_lossy().into_owned());
     let fallback = EngineConfig {
         default_download_dir: dl_dir,
         max_concurrent_downloads: 4,
