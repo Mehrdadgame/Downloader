@@ -10,7 +10,7 @@ public struct UpdateInfo: Identifiable, Sendable {
 /// Checks GitHub Releases API for newer versions without telemetry or background daemons.
 @MainActor
 public final class UpdateChecker: ObservableObject {
-    public static let currentVersion = "1.2.1"
+    public static let currentVersion = "1.2.2"
     private static let latestEndpoint = URL(string: "https://api.github.com/repos/Mehrdadgame/Downloader/releases/latest")!
 
     @Published public var availableUpdate: UpdateInfo?

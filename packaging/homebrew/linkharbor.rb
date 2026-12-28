@@ -1,6 +1,6 @@
 cask "linkharbor" do
-  version "1.2.1"
-  sha256 "1d2a85071186d7a443db6f8d432ba25de99509ddfecfd5cf3e189c8c81720b0a"
+  version "1.2.2"
+  sha256 "82a0ca5bdedd81b16cf1f0fb7371b8a9d48d3f7253f3c472fea0f73c81d41c62"
 
   url "https://github.com/Mehrdadgame/Downloader/releases/download/v#{version}/LinkHarbor-v#{version}-arm64.dmg"
   name "LinkHarbor"
