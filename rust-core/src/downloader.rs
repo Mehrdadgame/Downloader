@@ -20,14 +20,14 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::fs::{self, OpenOptions};
-use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 use tokio::sync::{watch, Mutex, Notify, RwLock};
 use uuid::Uuid;
 
 const MIN_SEGMENTED_SIZE: u64 = 256 * 1024; // 256 KiB threshold for multi-segment split
 const MIN_STEAL_SPLIT_BYTES: u64 = 1024 * 1024; // 1 MiB min remaining chunk before dynamic work-stealing split
-const IO_BUFFER_SIZE: usize = 256 * 1024; // 256 KiB write batching buffer (slashes APFS syscalls)
-const PROGRESS_FLUSH_BYTES: u64 = 256 * 1024;
+const IO_BUFFER_SIZE: usize = 1024 * 1024; // 1 MiB write batching buffer (slashes APFS/NTFS syscalls)
+const PROGRESS_FLUSH_BYTES: u64 = 1024 * 1024;
 const PROGRESS_FLUSH_MS: u64 = 200;
 const CHUNK_TIMEOUT_SECS: u64 = 45;
 
@@ -1421,6 +1421,43 @@ impl DownloadManager {
                     )
                     .await?;
                 }
+                Err(AttemptError::Transient(msg)) => {
+                    // Only fall back immediately if zero bytes were committed (e.g., an HTTP/2 CDN
+                    // rejecting the initial multi-stream burst). Otherwise retry segmented resume.
+                    let committed_bytes = {
+                        let guard = self.inner.read().await;
+                        guard
+                            .items
+                            .iter()
+                            .find(|i| i.id == id)
+                            .map(|i| i.downloaded_bytes)
+                            .unwrap_or(0)
+                    };
+                    if committed_bytes > 0 {
+                        return Err(AttemptError::Transient(msg));
+                    }
+                    {
+                        let mut guard = self.inner.write().await;
+                        if let Some(i) = guard.items.iter_mut().find(|i| i.id == id) {
+                            i.segments.clear();
+                            i.downloaded_bytes = 0;
+                        }
+                        guard.speed_meters.insert(id.to_string(), SpeedMeter::new(0));
+                    }
+                    self.download_single(
+                        id,
+                        &effective_url,
+                        &final_part_path,
+                        false,
+                        0,
+                        &config.user_agent,
+                        item.cookies.as_deref(),
+                        item.referer.as_deref(),
+                        item.custom_headers.as_ref(),
+                        rx,
+                    )
+                    .await?;
+                }
                 Err(other) => return Err(other),
             }
         } else {
@@ -1591,7 +1628,7 @@ impl DownloadManager {
                 .collect::<Vec<_>>(),
         ));
 
-        let worker_count = max_workers.max(1).min(16);
+        let worker_count = max_workers.max(1).min(32);
         let mut handles = Vec::with_capacity(worker_count);
 
         let base_client = self.client().await;
@@ -2190,22 +2227,26 @@ enum AttemptError {
 }
 
 pub async fn compute_file_sha256(path: &Path) -> Result<String, String> {
-    let mut file = fs::File::open(path)
-        .await
-        .map_err(|e| format!("Failed opening file for checksum: {}", e))?;
-    let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; 64 * 1024];
-    loop {
-        let n = file
-            .read(&mut buf)
-            .await
-            .map_err(|e| format!("Failed reading file for checksum: {}", e))?;
-        if n == 0 {
-            break;
+    let owned = path.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        use std::io::Read;
+        let mut file = std::fs::File::open(&owned)
+            .map_err(|e| format!("Failed opening file for checksum: {}", e))?;
+        let mut hasher = Sha256::new();
+        let mut buf = vec![0u8; 1024 * 1024];
+        loop {
+            let n = file
+                .read(&mut buf)
+                .map_err(|e| format!("Failed reading file for checksum: {}", e))?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
         }
-        hasher.update(&buf[..n]);
-    }
-    Ok(hex::encode(hasher.finalize()))
+        Ok(hex::encode(hasher.finalize()))
+    })
+    .await
+    .map_err(|e| format!("Checksum task panicked: {}", e))?
 }
 
 fn csv_escape(s: &str) -> String {

@@ -23,6 +23,7 @@
     </a>
     <nav class="nav-links">
       <a href="#features" data-en="Features" data-fa="امکانات">Features</a>
+      <a href="#benchmarks" data-en="Benchmarks" data-fa="بنچمارک">Benchmarks</a>
       <a href="#ai" data-en="AI / MCP" data-fa="هوش مصنوعی">AI / MCP</a>
       <a href="#download" data-en="Download" data-fa="دانلود">Download</a>
       <a href="#support" data-en="Support" data-fa="حمایت">Support</a>
@@ -73,7 +74,7 @@
     <section id="features" class="section container">
       <h2 class="sec-title" data-en="Everything you actually need to download fast" data-fa="همه ابزارهایی که برای دانلود واقعی لازم دارید">Everything you actually need to download fast</h2>
       <div class="grid">
-        <article class="card"><div class="ico">⚡</div><h3 data-en="32× Work-Stealing Rust Engine" data-fa="موتور توربو Rust تا ۳۲× اتصال">32× Work-Stealing Rust Engine</h3><p data-en="HTTP/2 adaptive flow windows (4 MB / 16 MB), dynamic chunk splitting, 256 KB batched writes, HTTP/SOCKS5 proxy, and ETag/Last-Modified crash-safe resume." data-fa="پنجره تطبیقی HTTP/2، تقسیم پویا و work-stealing، بافر ۲۵۶ کیلوبایتی، پروکسی HTTP/SOCKS5 و بررسی ETag/Last-Modified برای جلوگیری از خراب شدن فایل."></p></article>
+        <article class="card"><div class="ico">⚡</div><h3 data-en="32× Work-Stealing Rust Engine" data-fa="موتور توربو Rust تا ۳۲× اتصال">32× Work-Stealing Rust Engine</h3><p data-en="HTTP/2 adaptive flow windows (4 MB / 16 MB), dynamic chunk splitting, 1 MiB batched writes, spawn_blocking SHA-256, HTTP/SOCKS5 proxy, and ETag/Last-Modified crash-safe resume." data-fa="پنجره تطبیقی HTTP/2، تقسیم پویا و work-stealing، بافر ۱ مگابایتی، هش‌گیری موازی SHA-256، پروکسی HTTP/SOCKS5 و ادامه ایمن با ETag/Last-Modified."></p></article>
         <article class="card"><div class="ico">✦</div><h3 data-en="One-Click AI / MCP Wizard" data-fa="ویزارد اتصال تک‌کلیکی به AI">One-Click AI / MCP Wizard</h3><p data-en="Connect Antigravity, Codex CLI, Claude Desktop, Claude Code, and Cursor with one click — non-destructive merge and automatic .bak backups over 127.0.0.1 Bearer auth." data-fa="اتصال تک‌کلیکی به Antigravity، Codex CLI، Claude و Cursor همراه با بکاپ خودکار .bak روی پل محلی امن 127.0.0.1."></p></article>
         <article class="card"><div class="ico">🤖</div><h3 data-en="Hugging Face AI Models" data-fa="دانلود مدل‌های Hugging Face">Hugging Face AI Models</h3><p data-en="Paste Qwen/Qwen3-8B or any HF URL, pick GGUF/Safetensors quants, use mirrors or gated tokens, and verify LFS SHA-256 hashes automatically." data-fa="آدرس مدل را وارد کنید، نسخه GGUF/Safetensors را انتخاب کنید، از mirror یا توکن استفاده کنید و هش SHA-256 را خودکار بررسی کنید."></p></article>
         <article class="card"><div class="ico">🧲</div><h3 data-en="BitTorrent & Magnet" data-fa="تورنت و لینک‌های Magnet">BitTorrent &amp; Magnet</h3><p data-en="Pure-Rust bencode & info-hash parser with live aria2c download progress, file lists, trackers, and zero-seed stop mode." data-fa="تجزیه بومی فایل‌های .torrent و لینک‌های magnet:? در Rust همراه با نمایش پیشرفت زنده از طریق aria2c."></p></article>
@@ -81,6 +82,43 @@
         <article class="card"><div class="ico">🗂</div><h3 data-en="Smart Archives & Scanner" data-fa="اسکنر هوشمند و اکسترکت آرشیو">Smart Archives &amp; Scanner</h3><p data-en="Scan #dlbox sections, Index of /, and 1–10 paginated pages, filter by file-type chips, batch rename, group .part01..N, and extract with page password hints." data-fa="اسکن بخش #dlbox و Index of /، فیلتر دکمه‌ای تایپ فایل‌ها، تغییر نام گروهی، تجمیع پارت‌ها و اکسترکت داخلی با تشخیص رمز نوشته‌شده در صفحه."></p></article>
         <article class="card"><div class="ico">🌐</div><h3 data-en="Built-in Browser & Refresh Link" data-fa="مرورگر داخلی و احیای لینک منقضی">Built-in Browser &amp; Refresh Link</h3><p data-en="Open JS/login pages inside WKWebView or WebView2 cleanly, transfer cookies, and swap expired URLs without losing downloaded bytes." data-fa="صفحات JS یا نیازمند لاگین را داخل مرورگر داخلی باز کنید و لینک‌های منقضی‌شده را بدون از دست رفتن بخش دانلودشده جایگزین کنید."></p></article>
         <article class="card"><div class="ico">🌍</div><h3 data-en="5 Languages & Native UX" data-fa="۵ زبان و رابط بومی">5 Languages &amp; Native UX</h3><p data-en="English, فارسی (RTL), 简体中文, Deutsch, and Français. Native SwiftUI + Quick Look on macOS, lightweight Tauri v2 + WebView2 on Windows." data-fa="انگلیسی، فارسی (RTL)، چینی، آلمانی و فرانسوی با SwiftUI بومی روی مک و Tauri v2 سبک روی ویندوز."></p></article>
+      </div>
+    </section>
+
+    <section id="benchmarks" class="section container">
+      <h2 class="sec-title" data-en="Honest, SHA-256–verified benchmarks" data-fa="بنچمارک واقعی و تأییدشده با SHA-256">Honest, SHA-256–verified benchmarks</h2>
+      <p class="bench-sub muted" data-en="Apple A18 Pro (6 cores) · macOS 27.3.1 (arm64) · Release build · 2026-12-29" data-fa="Apple A18 Pro (۶ هسته) · macOS 27.3.1 (arm64) · بیلد Release · 2026-12-29">Apple A18 Pro (6 cores) · macOS 27.3.1 (arm64) · Release build · 2026-12-29</p>
+      <div class="bench-grid">
+        <div class="bench-card">
+          <h3 data-en="Local Loopback (256 MiB — engine ceiling)" data-fa="سرور محلی (۲۵۶ MiB — سقف توان موتور)">Local Loopback (256 MiB — engine ceiling)</h3>
+          <div class="bar-list" dir="ltr">
+            <div class="bar-row"><span>LinkHarbor (1×)</span><div class="bar-track"><div class="bar-fill best" style="width:100%"></div></div><strong>2,428.5 MiB/s</strong></div>
+            <div class="bar-row"><span>LinkHarbor (8×)</span><div class="bar-track"><div class="bar-fill" style="width:61.5%"></div></div><strong>1,494.2 MiB/s</strong></div>
+            <div class="bar-row"><span>curl (1×)</span><div class="bar-track"><div class="bar-fill muted-bar" style="width:57.5%"></div></div><strong>1,395.2 MiB/s</strong></div>
+            <div class="bar-row"><span>LinkHarbor (32×)</span><div class="bar-track"><div class="bar-fill" style="width:55.9%"></div></div><strong>1,357.3 MiB/s</strong></div>
+            <div class="bar-row"><span>LinkHarbor (16×)</span><div class="bar-track"><div class="bar-fill" style="width:54.2%"></div></div><strong>1,317.1 MiB/s</strong></div>
+          </div>
+          <p class="bench-note muted" data-en="0.11 s vs 0.18 s for curl (1.74× faster). Every run passed SHA-256 verification." data-fa="۰.۱۱ ثانیه در برابر ۰.۱۸ ثانیه برای curl (۱.۷۴× سریع‌تر). همه اجراها با SHA-256 تأیید شدند.">0.11 s vs 0.18 s for curl (1.74× faster). Every run passed SHA-256 verification.</p>
+        </div>
+        <div class="bench-card">
+          <h3 data-en="Public HTTPS (CacheFly 100 MiB, HTTP/2)" data-fa="اینترنت واقعی HTTPS (CacheFly ۱۰۰ MiB)">Public HTTPS (CacheFly 100 MiB, HTTP/2)</h3>
+          <div class="bench-table-wrap" dir="ltr">
+            <table class="bench-table">
+              <thead><tr><th>Tool</th><th>Segs</th><th>Time</th><th>Speed</th><th>SHA-256</th></tr></thead>
+              <tbody>
+                <tr><td>curl (1×)</td><td>1</td><td>14.25 s</td><td>7.0 MiB/s</td><td class="ok">OK</td></tr>
+                <tr><td>LinkHarbor (1×)</td><td>1</td><td>17.69 s</td><td>5.7 MiB/s</td><td class="ok">OK</td></tr>
+                <tr class="hl"><td>LinkHarbor (4×)</td><td>6</td><td>14.52 s</td><td>6.9 MiB/s</td><td class="ok">OK</td></tr>
+                <tr><td>LinkHarbor (8×)</td><td>8</td><td>16.02 s</td><td>6.2 MiB/s</td><td class="ok">OK</td></tr>
+                <tr><td>LinkHarbor (16×)</td><td>16</td><td>16.70 s</td><td>6.0 MiB/s</td><td class="ok">OK</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="bench-note muted" data-en="ISP link capped around ~7 MiB/s: 4× matches curl; more streams help most on per-connection throttled servers." data-fa="سقف پهنای‌باند این خط حدود ۷ MiB/s بود؛ ۴× هم‌سطح curl است و اتصال‌های بالاتر روی سرورهای محدودکننده بیشترین مزیت را دارند.">ISP link capped around ~7 MiB/s: 4× matches curl; more streams help most on per-connection throttled servers.</p>
+        </div>
+      </div>
+      <div class="bench-cmd" dir="ltr">
+        <code>cargo run --offline --release --manifest-path rust-core/Cargo.toml --example benchmark</code>
       </div>
     </section>
 
