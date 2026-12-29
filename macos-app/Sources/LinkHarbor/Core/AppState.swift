@@ -14,6 +14,7 @@ public final class AppState: ObservableObject {
     @Published public var showScannerSheet: Bool = false
     @Published public var showPaywallSheet: Bool = false
     @Published public var showAIOnboardingSheet: Bool = false
+    @Published public var showToolsSheet: Bool = false
     @Published public var refreshLinkTarget: DownloadItem?
     @Published public var scannerInitialURL: String = ""
     @Published public var speedHistory: [Double] = Array(repeating: 0, count: 40)
@@ -655,6 +656,62 @@ public final class AppState: ObservableObject {
 
     public func categoryCount(_ cat: FileCategory) -> Int {
         snapshot.items.filter { $0.category == cat }.count
+    }
+
+    public func fetchHfModel(repo: String, mirror: String?, token: String?) async throws -> HfModelInfo {
+        guard let bridge else { throw RustEngineError.engineClosed }
+        return try await Task.detached(priority: .userInitiated) {
+            try bridge.listHfModelFiles(repo: repo, mirror: mirror, token: token)
+        }.value
+    }
+
+    public func enqueueHfFiles(_ files: [HfModelFile], repoID: String, token: String?) {
+        var headers: [String: String]? = nil
+        if let tok = token?.trimmingCharacters(in: .whitespacesAndNewlines), !tok.isEmpty {
+            headers = ["Authorization": "Bearer \(tok)"]
+        }
+        let inputs = files.map { f in
+            EnqueueItemInput(
+                url: f.download_url,
+                filename: f.filename,
+                source_page: "https://huggingface.co/\(repoID)",
+                category: .code,
+                expected_size: f.size_bytes > 0 ? f.size_bytes : nil,
+                content_type: nil,
+                password_hints: [],
+                cookies: nil,
+                referer: nil,
+                custom_headers: headers,
+                expected_sha256: f.sha256,
+                source_label: "AI"
+            )
+        }
+        let dest = bookmarkManager.folderURL.path
+        runBridgeAction { bridge in
+            try bridge.enqueue(EnqueueRequest(
+                items: inputs,
+                destination_dir: dest,
+                start_paused: false,
+                auto_categorize: false
+            ))
+        }
+        showToast("Queued \(files.count) model file(s)")
+    }
+
+    public func enqueueTorrent(source: String) {
+        let dest = bookmarkManager.folderURL.path
+        runBridgeAction { bridge in
+            try bridge.enqueueTorrent(source: source, destinationDir: dest)
+        }
+        showToast("Torrent queued")
+    }
+
+    public func enqueueMedia(url: String, title: String?, formatID: String?, audioOnly: Bool) {
+        let dest = bookmarkManager.folderURL.path
+        runBridgeAction { bridge in
+            try bridge.enqueueMedia(url: url, title: title, formatID: formatID, audioOnly: audioOnly, destinationDir: dest)
+        }
+        showToast("Media download queued")
     }
 
     private func runBridgeAction(_ action: @escaping @Sendable (RustBridge) throws -> Any) {

@@ -616,6 +616,105 @@
     btn.addEventListener("click", () => closeModal(btn.dataset.close));
   });
 
+  // Smart Sources modal (Hugging Face, Torrent/Magnet, Video/Audio)
+  let hfData = null, hfSel = new Set(), mediaData = null;
+  document.getElementById("btn-open-tools").addEventListener("click", async () => {
+    openModal("modal-tools");
+    try {
+      const st = await invoke("get_tool_status");
+      document.getElementById("aria2-note").classList.toggle("hidden", !!st.aria2c);
+      document.getElementById("ytdlp-note").classList.toggle("hidden", !!st.ytdlp);
+    } catch {}
+  });
+  document.getElementById("tools-tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tool-tab]");
+    if (!b) return;
+    const tname = b.dataset.toolTab;
+    document.querySelectorAll("#tools-tabs .chip").forEach((c) => c.classList.toggle("on", c === b));
+    document.getElementById("pane-hf").classList.toggle("hidden", tname !== "hf");
+    document.getElementById("pane-torrent").classList.toggle("hidden", tname !== "torrent");
+    document.getElementById("pane-media").classList.toggle("hidden", tname !== "media");
+  });
+  document.getElementById("btn-hf-fetch").addEventListener("click", async () => {
+    const repo = document.getElementById("hf-repo").value.trim();
+    if (!repo) return;
+    const mirror = document.getElementById("hf-mirror").value.trim() || null;
+    const token = document.getElementById("hf-token").value.trim() || null;
+    try {
+      hfData = await invoke("hf_list_files", { repo, mirror, token });
+      hfSel = new Set(hfData.files.filter((f) => f.is_gguf).slice(0, 1).map((f) => f.path));
+      document.getElementById("hf-results").innerHTML = hfData.files.map((f) => `
+        <label class="scan-item">
+          <input type="checkbox" data-hf="${esc(f.path)}" ${hfSel.has(f.path) ? "checked" : ""} />
+          <span class="scan-item-name" dir="ltr">${esc(f.filename)} ${f.quant_label ? `<span class="pill pill-teal">${esc(f.quant_label)}</span>` : ""} ${f.sha256 ? `<span class="pill pill-green">SHA-256</span>` : ""}</span>
+          <span class="muted">${fmtBytes(f.size_bytes)}</span>
+        </label>`).join("");
+      document.getElementById("hf-summary").textContent = `${hfData.repo_id} — ${hfData.files.length} files`;
+    } catch (e) { toast(String(e)); }
+  });
+  document.getElementById("hf-results").addEventListener("change", (e) => {
+    const p = e.target.dataset.hf;
+    if (!p) return;
+    if (e.target.checked) hfSel.add(p); else hfSel.delete(p);
+  });
+  document.getElementById("btn-hf-dl").addEventListener("click", async () => {
+    if (!hfData || !hfSel.size) return;
+    const token = document.getElementById("hf-token").value.trim();
+    const chosen = hfData.files.filter((f) => hfSel.has(f.path));
+    const items = chosen.map((f) => ({
+      url: f.download_url, filename: f.filename, source_page: `${hfData.host}/${hfData.repo_id}`,
+      category: "code", expected_size: f.size_bytes || null, password_hints: [],
+      expected_sha256: f.sha256 || null, source_label: "AI",
+      custom_headers: token ? { Authorization: `Bearer ${token}` } : null
+    }));
+    try {
+      await invoke("enqueue_downloads", { request: { items, start_paused: false, auto_categorize: false } });
+      closeModal("modal-tools"); toast(`Queued ${items.length} model file(s)`); await poll();
+    } catch (e) { toast(String(e)); }
+  });
+  document.getElementById("btn-tor-pick").addEventListener("click", async () => {
+    const p = await invoke("pick_torrent_file");
+    if (p) { document.getElementById("tor-input").value = p; document.getElementById("btn-tor-inspect").click(); }
+  });
+  document.getElementById("btn-tor-inspect").addEventListener("click", async () => {
+    const source = document.getElementById("tor-input").value.trim();
+    if (!source) return;
+    try {
+      const m = await invoke("parse_torrent", { source });
+      document.getElementById("tor-summary").textContent = `${m.name} • ${fmtBytes(m.total_bytes)} • ${m.trackers.length} tracker(s)`;
+      document.getElementById("tor-results").innerHTML = (m.files || []).map((f) => `<div class="scan-item"><span class="scan-item-name" dir="ltr">${esc(f.path)}</span><span class="muted">${fmtBytes(f.size_bytes)}</span></div>`).join("") || `<div class="muted" style="padding:8px">Info-Hash: ${esc(m.info_hash || "—")}</div>`;
+      document.getElementById("btn-tor-start").disabled = !m.aria2c_available;
+    } catch (e) { toast(String(e)); }
+  });
+  document.getElementById("btn-tor-start").addEventListener("click", async () => {
+    const source = document.getElementById("tor-input").value.trim();
+    if (!source) return;
+    try { await invoke("enqueue_torrent", { source, destinationDir: null }); closeModal("modal-tools"); toast("Torrent queued"); await poll(); }
+    catch (e) { toast(String(e)); }
+  });
+  document.getElementById("btn-media-probe").addEventListener("click", async () => {
+    const url = document.getElementById("media-url").value.trim();
+    if (!url) return;
+    try {
+      mediaData = await invoke("probe_media", { url });
+      document.getElementById("media-title").textContent = mediaData.title;
+      const opts = [`<option value="">Best available</option>`].concat(
+        mediaData.formats.filter((f) => f.has_video).slice(-12).reverse().map((f) => `<option value="${esc(f.format_id)}">${esc(f.resolution)} (${esc(f.ext)})</option>`)
+      );
+      document.getElementById("media-format").innerHTML = opts.join("");
+    } catch (e) { toast(String(e)); }
+  });
+  document.getElementById("btn-media-dl").addEventListener("click", async () => {
+    const url = (mediaData?.url || document.getElementById("media-url").value.trim());
+    if (!url) return;
+    const audioOnly = document.getElementById("media-audio").checked;
+    const formatId = audioOnly ? null : (document.getElementById("media-format").value || null);
+    try {
+      await invoke("enqueue_media", { url, title: mediaData?.title || null, formatId, audioOnly, destinationDir: null });
+      closeModal("modal-tools"); toast("Media download queued"); await poll();
+    } catch (e) { toast(String(e)); }
+  });
+
   applyPrefs();
   poll();
   setInterval(poll, 700);

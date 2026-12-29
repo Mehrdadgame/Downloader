@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LinkHarbor — Free, Open-Source AI-Native Download Manager for macOS &amp; Windows</title>
+  <meta name="description" content="Fast Rust download engine (up to 32x connections), ETag crash-safe resume, one-click AI/MCP Connect Wizard, Hugging Face models, BitTorrent/Magnet, yt-dlp video/audio, smart #dlbox scanner, and built-in archive extraction." />
+  <meta property="og:title" content="LinkHarbor — Fast Downloads. Native AI Control." />
+  <meta property="og:description" content="Free MIT-licensed download manager for macOS (SwiftUI + Rust) and Windows (Tauri v2 + WebView2)." />
+  <meta property="og:image" content="assets/screenshot.png" />
+  <link rel="icon" href="assets/icon.png" type="image/png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="aurora aurora-a"></div>
+  <div class="aurora aurora-b"></div>
+
+  <header class="nav container">
+    <a class="brand" href="#">
+      <img src="assets/icon.png" alt="LinkHarbor" class="brand-icon" />
+      <span>LinkHarbor</span>
+      <span class="ver-pill" id="nav-ver">v1.3.0</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features" data-en="Features" data-fa="امکانات">Features</a>
+      <a href="#ai" data-en="AI / MCP" data-fa="هوش مصنوعی">AI / MCP</a>
+      <a href="#download" data-en="Download" data-fa="دانلود">Download</a>
+      <a href="#support" data-en="Support" data-fa="حمایت">Support</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="chip-btn" id="btn-lang" title="Switch language">FA</button>
+      <button class="chip-btn" id="btn-theme" title="Toggle theme">☀</button>
+      <a class="btn btn-sm btn-glass" href="https://github.com/Mehrdadgame/Downloader" target="_blank" rel="noopener">
+        ★ <span id="star-count">GitHub</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero container">
+      <div class="hero-badge">✦ <span data-en="MIT Open Source • Zero Telemetry • macOS & Windows" data-fa="متن‌باز (MIT) • بدون تلمتری • مک و ویندوز">MIT Open Source • Zero Telemetry • macOS &amp; Windows</span></div>
+      <h1>
+        <span data-en="Fast downloads." data-fa="دانلود پرسرعت.">Fast downloads.</span><br />
+        <span class="grad" data-en="Native AI control." data-fa="کنترل هوشمند با AI.">Native AI control.</span>
+      </h1>
+      <p class="hero-sub" data-en="A free, open-source download manager powered by Rust — with up to 32x parallel connections, crash-safe ETag resume, Hugging Face models, BitTorrent/Magnet, video/audio (yt-dlp), smart archive extraction, and a one-click MCP Connect Wizard." data-fa="یک دانلودر رایگان و متن‌باز با هسته Rust — تا ۳۲ اتصال هم‌زمان، ادامه دانلود ایمن (ETag)، مدل‌های Hugging Face، تورنت و مگنت، ویدئو و صوت (yt-dlp)، اکسترکت هوشمند آرشیوها و ویزارد اتصال تک‌کلیکی به هوش مصنوعی (MCP).">
+        A free, open-source download manager powered by Rust — with up to 32x parallel connections, crash-safe ETag resume, Hugging Face models, BitTorrent/Magnet, video/audio (yt-dlp), smart archive extraction, and a one-click MCP Connect Wizard.
+      </p>
+
+      <div class="cta-row" id="download">
+        <a class="btn btn-primary btn-lg" id="dl-mac" href="https://github.com/Mehrdadgame/Downloader/releases/latest" target="_blank" rel="noopener">
+           <span data-en="Download for macOS" data-fa="دانلود برای مک">Download for macOS</span>
+        </a>
+        <a class="btn btn-win btn-lg" id="dl-win" href="https://github.com/Mehrdadgame/Downloader/releases/latest" target="_blank" rel="noopener">
+          ⊞ <span data-en="Download for Windows" data-fa="دانلود برای ویندوز">Download for Windows</span>
+        </a>
+        <a class="btn btn-glass btn-lg" href="https://github.com/Mehrdadgame/Downloader" target="_blank" rel="noopener" data-en="View Source" data-fa="مشاهده سورس">View Source</a>
+      </div>
+      <p class="cta-meta" id="release-meta" data-en="Apple Silicon (macOS 14+) · Windows 10/11 (x64, Tauri v2 + WebView2) · SHA-256 verified" data-fa="Apple Silicon (macOS 14+) · ویندوز ۱۰/۱۱ (x64، Tauri v2 + WebView2) · تأییدشده با SHA-256">
+        Apple Silicon (macOS 14+) · Windows 10/11 (x64, Tauri v2 + WebView2) · SHA-256 verified
+      </p>
+
+      <div class="showcase-card">
+        <div class="showcase-tabs" id="showcase-tabs">
+          <button class="tab active" data-img="assets/demo.gif" data-en="Live Demo (GIF)" data-fa="دموی زنده">Live Demo (GIF)</button>
+          <button class="tab" data-img="assets/screenshot.png" data-en="Main Window" data-fa="پنجره اصلی">Main Window</button>
+          <button class="tab" data-img="assets/ai-wizard.png" data-en="AI Connect Wizard" data-fa="ویزارد اتصال AI">AI Connect Wizard</button>
+        </div>
+        <img id="showcase-img" src="assets/demo.gif" alt="LinkHarbor demo" class="showcase-img" />
+      </div>
+    </section>
+
+    <section id="features" class="section container">
+      <h2 class="sec-title" data-en="Everything you actually need to download fast" data-fa="همه ابزارهایی که برای دانلود واقعی لازم دارید">Everything you actually need to download fast</h2>
+      <div class="grid">
+        <article class="card"><div class="ico">⚡</div><h3 data-en="32× Work-Stealing Rust Engine" data-fa="موتور توربو Rust تا ۳۲× اتصال">32× Work-Stealing Rust Engine</h3><p data-en="HTTP/2 adaptive flow windows (4 MB / 16 MB), dynamic chunk splitting, 256 KB batched writes, HTTP/SOCKS5 proxy, and ETag/Last-Modified crash-safe resume." data-fa="پنجره تطبیقی HTTP/2، تقسیم پویا و work-stealing، بافر ۲۵۶ کیلوبایتی، پروکسی HTTP/SOCKS5 و بررسی ETag/Last-Modified برای جلوگیری از خراب شدن فایل."></p></article>
+        <article class="card"><div class="ico">✦</div><h3 data-en="One-Click AI / MCP Wizard" data-fa="ویزارد اتصال تک‌کلیکی به AI">One-Click AI / MCP Wizard</h3><p data-en="Connect Antigravity, Codex CLI, Claude Desktop, Claude Code, and Cursor with one click — non-destructive merge and automatic .bak backups over 127.0.0.1 Bearer auth." data-fa="اتصال تک‌کلیکی به Antigravity، Codex CLI، Claude و Cursor همراه با بکاپ خودکار .bak روی پل محلی امن 127.0.0.1."></p></article>
+        <article class="card"><div class="ico">🤖</div><h3 data-en="Hugging Face AI Models" data-fa="دانلود مدل‌های Hugging Face">Hugging Face AI Models</h3><p data-en="Paste Qwen/Qwen3-8B or any HF URL, pick GGUF/Safetensors quants, use mirrors or gated tokens, and verify LFS SHA-256 hashes automatically." data-fa="آدرس مدل را وارد کنید، نسخه GGUF/Safetensors را انتخاب کنید، از mirror یا توکن استفاده کنید و هش SHA-256 را خودکار بررسی کنید."></p></article>
+        <article class="card"><div class="ico">🧲</div><h3 data-en="BitTorrent & Magnet" data-fa="تورنت و لینک‌های Magnet">BitTorrent &amp; Magnet</h3><p data-en="Pure-Rust bencode & info-hash parser with live aria2c download progress, file lists, trackers, and zero-seed stop mode." data-fa="تجزیه بومی فایل‌های .torrent و لینک‌های magnet:? در Rust همراه با نمایش پیشرفت زنده از طریق aria2c."></p></article>
+        <article class="card"><div class="ico">🎬</div><h3 data-en="Video & Audio (yt-dlp)" data-fa="دانلود ویدئو و صوت (yt-dlp)">Video &amp; Audio (yt-dlp)</h3><p data-en="Grab videos from 1,800+ sites in your chosen resolution or extract clean MP3 audio via yt-dlp + ffmpeg safely with zero shell injection." data-fa="دریافت ویدئو از بیش از ۱,۸۰۰ سایت با انتخاب کیفیت یا استخراج صوت MP3 از طریق yt-dlp و ffmpeg."></p></article>
+        <article class="card"><div class="ico">🗂</div><h3 data-en="Smart Archives & Scanner" data-fa="اسکنر هوشمند و اکسترکت آرشیو">Smart Archives &amp; Scanner</h3><p data-en="Scan #dlbox sections, Index of /, and 1–10 paginated pages, filter by file-type chips, batch rename, group .part01..N, and extract with page password hints." data-fa="اسکن بخش #dlbox و Index of /، فیلتر دکمه‌ای تایپ فایل‌ها، تغییر نام گروهی، تجمیع پارت‌ها و اکسترکت داخلی با تشخیص رمز نوشته‌شده در صفحه."></p></article>
+        <article class="card"><div class="ico">🌐</div><h3 data-en="Built-in Browser & Refresh Link" data-fa="مرورگر داخلی و احیای لینک منقضی">Built-in Browser &amp; Refresh Link</h3><p data-en="Open JS/login pages inside WKWebView or WebView2 cleanly, transfer cookies, and swap expired URLs without losing downloaded bytes." data-fa="صفحات JS یا نیازمند لاگین را داخل مرورگر داخلی باز کنید و لینک‌های منقضی‌شده را بدون از دست رفتن بخش دانلودشده جایگزین کنید."></p></article>
+        <article class="card"><div class="ico">🌍</div><h3 data-en="5 Languages & Native UX" data-fa="۵ زبان و رابط بومی">5 Languages &amp; Native UX</h3><p data-en="English, فارسی (RTL), 简体中文, Deutsch, and Français. Native SwiftUI + Quick Look on macOS, lightweight Tauri v2 + WebView2 on Windows." data-fa="انگلیسی، فارسی (RTL)، چینی، آلمانی و فرانسوی با SwiftUI بومی روی مک و Tauri v2 سبک روی ویندوز."></p></article>
+      </div>
+    </section>
+
+    <section id="ai" class="section container">
+      <div class="split-box">
+        <div>
+          <span class="ver-pill">MCP Protocol</span>
+          <h2 data-en="Let your AI agent download, verify & extract for you" data-fa="بگذارید ایجنت هوش مصنوعی شما خودش دانلود، بررسی و اکسترکت کند">Let your AI agent download, verify &amp; extract for you</h2>
+          <p class="muted" data-en="LinkHarbor bundles a standalone linkharbor-mcp server exposing 11 tools: scan_page, smart_scan_and_download, download_and_wait, fetch_huggingface_model, download_torrent, extract_archive, verify_sha256, and more." data-fa="سرور مستقل linkharbor-mcp همراه اپ نصب می‌شود و ۱۱ ابزار در اختیار ایجنت‌ها می‌گذارد: اسکن صفحه، دانلود مدل‌های Hugging Face، تورنت، تأیید SHA-256 و اکسترکت آرشیو."></p>
+          <p class="muted" style="margin-top:10px" data-en="Strictly local (127.0.0.1) with a random 256-bit Bearer token (0600 permissions) and blocked writes to system or hidden home directories." data-fa="فقط محلی (127.0.0.1) با توکن تصادفی ۲۵۶ بیتی و مسدودسازی نوشتن در مسیرهای حساس سیستم و پوشه‌های مخفی."></p>
+        </div>
+        <div class="code-card">
+          <div class="code-head">
+            <span>mcp_config.json</span>
+            <button class="btn btn-sm btn-glass" id="btn-copy-mcp">Copy</button>
+          </div>
+          <pre id="mcp-code">{
+  "mcpServers": {
+    "linkharbor": {
+      "command": "/Applications/LinkHarbor.app/Contents/Helpers/linkharbor-mcp",
+      "args": []
+    }
+  }
+}</pre>
+          <div class="code-foot muted">
+            Windows: <code>%LOCALAPPDATA%\LinkHarbor\linkharbor-mcp.exe</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="support" class="section container">
+      <div class="donate-box">
+        <div>
+          <h2 data-en="100% Free & MIT-Licensed" data-fa="۱۰۰٪ رایگان و متن‌باز (MIT)">100% Free &amp; MIT-Licensed</h2>
+          <p class="muted" data-en="No subscriptions, no ads, no telemetry. Crypto donations help fund future updates and an Apple Developer notarization certificate ($99/yr)." data-fa="بدون اشتراک، بدون تبلیغ و بدون تلمتری. حمایت‌های رمزارزی به توسعه و تأمین گواهی سالانه اپل (Notarization) کمک می‌کند."></p>
+        </div>
+        <div class="wallets">
+          <div class="wallet"><span>Polygon / BNB / Base</span><code>0x64540263889301A16704e671043613B48308ce4D</code><button class="chip-btn" data-copy="0x64540263889301A16704e671043613B48308ce4D">Copy</button></div>
+          <div class="wallet"><span>Solana</span><code>FErnPm7WKahuk4dL7WnUFvi33gzW4gaxedJnBZBhcyVs</code><button class="chip-btn" data-copy="FErnPm7WKahuk4dL7WnUFvi33gzW4gaxedJnBZBhcyVs">Copy</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container foot">
+    <span>LinkHarbor © 2026 • MIT License • Built with Rust, SwiftUI &amp; Tauri v2</span>
+    <a href="https://github.com/Mehrdadgame/Downloader/releases" target="_blank" rel="noopener">Releases</a>
+  </footer>
+
+  <div id="toast" class="toast hidden">Copied!</div>
+  <script src="app.js"></script>
+</body>
+</html>

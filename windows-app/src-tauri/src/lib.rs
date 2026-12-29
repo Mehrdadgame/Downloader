@@ -1,10 +1,13 @@
 mod harness;
 
 use harness::HarnessStatus;
+use linkharbor_core::huggingface::{self, HfModelInfo};
+use linkharbor_core::media::{self, MediaProbeResult};
 use linkharbor_core::models::{
     DownloadItem, EngineConfig, EngineSnapshot, EnqueueRequest, ExtractRequest, ExtractResult,
     ProbeInfo, ScanOptions, ScanResult,
 };
+use linkharbor_core::torrent::{self, TorrentMetadata};
 use linkharbor_core::{create_engine, prober, scraper, EngineHandle};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -305,6 +308,77 @@ async fn get_mcp_bridge_info(state: State<'_, AppEngine>) -> Result<BridgeStatus
     })
 }
 
+#[derive(Serialize)]
+struct ToolStatus {
+    aria2c: bool,
+    ytdlp: bool,
+}
+
+#[tauri::command]
+fn get_tool_status() -> ToolStatus {
+    ToolStatus {
+        aria2c: torrent::find_aria2c().is_some(),
+        ytdlp: media::find_ytdlp().is_some(),
+    }
+}
+
+#[tauri::command]
+async fn hf_list_files(
+    state: State<'_, AppEngine>,
+    repo: String,
+    mirror: Option<String>,
+    token: Option<String>,
+) -> Result<HfModelInfo, String> {
+    let mgr = state.manager()?;
+    let client = mgr.client().await;
+    let cfg = mgr.config().await;
+    huggingface::list_model_files(&client, &repo, mirror.as_deref(), token.as_deref(), &cfg.user_agent).await
+}
+
+#[tauri::command]
+fn parse_torrent(source: String) -> Result<TorrentMetadata, String> {
+    let trimmed = source.trim();
+    if torrent::is_magnet_uri(trimmed) {
+        torrent::parse_magnet_uri(trimmed)
+    } else {
+        torrent::parse_torrent_file(Path::new(trimmed))
+    }
+}
+
+#[tauri::command]
+async fn enqueue_torrent(
+    state: State<'_, AppEngine>,
+    source: String,
+    destination_dir: Option<String>,
+) -> Result<DownloadItem, String> {
+    state.manager()?.enqueue_torrent(&source, destination_dir.as_deref()).await
+}
+
+#[tauri::command]
+fn probe_media(url: String) -> Result<MediaProbeResult, String> {
+    media::probe_media(&url)
+}
+
+#[tauri::command]
+async fn enqueue_media(
+    state: State<'_, AppEngine>,
+    url: String,
+    title: Option<String>,
+    format_id: Option<String>,
+    audio_only: bool,
+    destination_dir: Option<String>,
+) -> Result<DownloadItem, String> {
+    state.manager()?.enqueue_media(&url, title.as_deref(), format_id.as_deref(), audio_only, destination_dir.as_deref()).await
+}
+
+#[tauri::command]
+fn pick_torrent_file() -> Option<String> {
+    rfd::FileDialog::new()
+        .add_filter("BitTorrent", &["torrent"])
+        .pick_file()
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
 fn default_download_dir(state_dir: &Path) -> PathBuf {
     std::env::var("USERPROFILE")
         .or_else(|_| std::env::var("HOME"))
@@ -376,6 +450,13 @@ pub fn run() {
             connect_ai_harness,
             disconnect_ai_harness,
             get_mcp_bridge_info,
+            get_tool_status,
+            hf_list_files,
+            parse_torrent,
+            enqueue_torrent,
+            probe_media,
+            enqueue_media,
+            pick_torrent_file,
         ])
         .build(tauri::generate_context!())
         .expect("Error building LinkHarbor Windows application");

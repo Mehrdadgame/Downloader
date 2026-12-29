@@ -290,6 +290,37 @@ public struct EnqueueItemInput: Codable, Sendable {
     public let password_hints: [String]?
     public let cookies: String?
     public let referer: String?
+    public let custom_headers: [String: String]?
+    public let expected_sha256: String?
+    public let source_label: String?
+
+    public init(
+        url: String,
+        filename: String? = nil,
+        source_page: String? = nil,
+        category: FileCategory? = nil,
+        expected_size: UInt64? = nil,
+        content_type: String? = nil,
+        password_hints: [String]? = nil,
+        cookies: String? = nil,
+        referer: String? = nil,
+        custom_headers: [String: String]? = nil,
+        expected_sha256: String? = nil,
+        source_label: String? = nil
+    ) {
+        self.url = url
+        self.filename = filename
+        self.source_page = source_page
+        self.category = category
+        self.expected_size = expected_size
+        self.content_type = content_type
+        self.password_hints = password_hints
+        self.cookies = cookies
+        self.referer = referer
+        self.custom_headers = custom_headers
+        self.expected_sha256 = expected_sha256
+        self.source_label = source_label
+    }
 }
 
 public struct ExtractRequest: Codable, Sendable {

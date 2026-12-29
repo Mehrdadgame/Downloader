@@ -5,11 +5,14 @@
 <h1 align="center">LinkHarbor</h1>
 
 <p align="center">
-  An <strong>AI-native</strong>, <strong>100% free</strong> macOS download manager powered by <strong>SwiftUI</strong> and a <strong>Rust</strong> turbo engine — built with native <strong>MCP</strong> support for Antigravity, Claude, Codex & Cursor.<br/>
-  <strong>اولین دانلودر بومی مک با اتصال مستقیم به هوش مصنوعی (MCP)</strong> — کاملاً رایگان، پرسرعت با هسته <strong>Rust</strong> و رابط <strong>SwiftUI</strong>.
+  An <strong>AI-native</strong>, <strong>100% free</strong> macOS &amp; Windows download manager powered by <strong>Rust</strong> (up to <strong>32×</strong> connections) — with one-click <strong>MCP</strong> setup, Hugging Face models, BitTorrent/Magnet, video/audio (<code>yt-dlp</code>), and smart archive extraction.<br/>
+  <strong>دانلودر بومی AI-native برای مک و ویندوز با اتصال تک‌کلیکی MCP</strong> — کاملاً رایگان، تا ۳۲ اتصال هم‌زمان، Hugging Face، تورنت و اکسترکت هوشمند آرشیو.
 </p>
 
 <p align="center">
+  <a href="https://mehrdadgame.github.io/Downloader/">
+    <img src="https://img.shields.io/badge/Website-GitHub%20Pages-0D9488?style=for-the-badge" alt="LinkHarbor Website" />
+  </a>
   <a href="https://github.com/Mehrdadgame/Downloader/releases/latest">
     <img src="https://img.shields.io/github/v/release/Mehrdadgame/Downloader?label=Download%20Latest&color=0D8F8C&style=for-the-badge" alt="Download Latest Release (macOS & Windows)" />
   </a>
@@ -48,7 +51,10 @@ Every release bundles both **macOS** and **Windows** installers in one place: **
 - **Smart Page Link Scanner** — Paste a webpage URL (supports `#fragment` sections like `#dlbox`), multiple direct URLs, raw HTML, `Index of /` directories, or multi-page pagination (`1–10` pages). Includes batch rename templates (`{index:02}-{name}.{ext}`) and thumbnail grid preview for images.
 - **Toggleable File-Type Chips** — Turn extensions like `.RAR`, `.ZIP`, `.PDF`, `.MP4`, `.JPG` on or off with live counts and sizes so only your target files are downloaded.
 - **Built-in Interactive Browser (`WKWebView`)** — Opens JS-rendered or authenticated download pages in a visible window, transfers session cookies/referer cleanly to the Rust engine, and extracts the rendered DOM or clicked downloads directly (never bypasses site protections).
-- **Turbo Rust Download Engine** — HTTP/2 adaptive flow windows (`4 MB / 16 MB`), dynamic work-stealing chunk splitting (up to **10×16 connections**), `256 KB` write batching, HTTP/SOCKS5 proxy support, **Refresh Expired Link** (resume without losing downloaded bytes), persistent Pause/Resume, offline auto-pause (`NWPathMonitor`), scheduler + post-queue quit, and SHA-256 verification.
+- **Turbo Rust Download Engine** — HTTP/2 adaptive flow windows (`4 MB / 16 MB`), dynamic work-stealing chunk splitting (up to **10×32 connections**), `256 KB` write batching, crash-safe **`ETag` / `Last-Modified` / `Content-Length`** resume validation, HTTP/SOCKS5 proxy support, **Refresh Expired Link** (resume without losing downloaded bytes), persistent Pause/Resume, offline auto-pause (`NWPathMonitor`), scheduler + post-queue quit, and SHA-256 verification.
+- **Hugging Face AI Model Downloader** — Paste a repo ID (`Qwen/Qwen3-8B`) or URL, pick GGUF/Safetensors files with quant labels, optional mirrors (`hf-mirror.com`) & gated HF tokens, and automatic LFS **`SHA-256`** verification.
+- **BitTorrent & Magnet Support** — Pure-Rust bencode & SHA-1 `info_hash` parser with file list/tracker inspection and live `aria2c` downloading (`brew install aria2` / `winget install aria2.aria2`, zero-seed mode).
+- **Video & Audio Downloader (`yt-dlp`)** — Probe qualities and download MP4 or MP3 from 1,800+ sites safely via `yt-dlp` + `ffmpeg` (zero shell injection).
 - **Multi-Part Grouping & Archive Extraction** — Collapses split archives (`.part01.rar`..`.part13.rar`, `.001`..`.00N`) into one card and auto-extracts from Part 1 only after every part completes. Extracts `.zip` (AES-256) and `.tar.gz` natively in Rust plus bundled `unar` (`LGPL-2.1`) for `.rar`/`.7z`. Detects password hints printed on the source page or saved list.
 - **AI Agent Integration (MCP)** — First-launch **One-Click Connect Wizard** for **Antigravity**, **Claude Code / Desktop**, **Codex CLI**, and **Cursor** (non-destructive merge + `.bak` backup) via the bundled `linkharbor-mcp` stdio server (`Contents/Helpers/linkharbor-mcp`). Includes `download_and_wait`, `smart_scan_and_download`, `expected_sha256` verification, live `127.0.0.1` Bearer-token bridge (shows `AI` badge live in the app!), and manual copy configs in **Settings → AI / MCP**.
 - **Browser Extension & Native macOS UX** — Includes a Manifest V3 extension (`browser-extension/`) using the `linkharbor://` URL scheme, Quick Look (`Space`), actionable notifications (`Open` / `Reveal` / `Extract`), GitHub Releases update checker, Homebrew cask template (`packaging/homebrew/linkharbor.rb`), and 5 languages (**English** default, **فارسی RTL**, **简体中文**, **Deutsch**, **Français**).

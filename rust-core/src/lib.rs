@@ -1,10 +1,13 @@
 pub mod archiver;
 pub mod downloader;
+pub mod huggingface;
 pub mod mcp_bridge;
+pub mod media;
 pub mod models;
 pub mod prober;
 pub mod scraper;
 pub mod store;
+pub mod torrent;
 pub mod utils;
 
 use downloader::DownloadManager;
@@ -524,4 +527,115 @@ pub extern "C" fn lh_is_http_url(candidate: *const c_char) -> bool {
             .unwrap_or(false)
     })
     .unwrap_or(false)
+}
+
+#[no_mangle]
+pub extern "C" fn lh_hf_list_files(handle: *mut EngineHandle, request_json: *const c_char) -> *mut c_char {
+    with_handle(handle, |engine| {
+        let Some(raw) = (unsafe { read_cstr(request_json) }) else {
+            return ffi_err("Missing request_json");
+        };
+        let v: serde_json::Value = match serde_json::from_str(&raw) {
+            Ok(x) => x,
+            Err(e) => return ffi_err(format!("Invalid request_json: {}", e)),
+        };
+        let repo = v.get("repo").and_then(serde_json::Value::as_str).unwrap_or("");
+        let mirror = v.get("mirror").and_then(serde_json::Value::as_str);
+        let token = v.get("token").and_then(serde_json::Value::as_str);
+        let res = engine.runtime.block_on(async {
+            let client = engine.manager.client().await;
+            let cfg = engine.manager.config().await;
+            huggingface::list_model_files(&client, repo, mirror, token, &cfg.user_agent).await
+        });
+        match res {
+            Ok(info) => to_json_cstr(FfiResponse::ok(info)),
+            Err(e) => ffi_err(e),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn lh_parse_torrent(source: *const c_char) -> *mut c_char {
+    match catch_unwind(|| unsafe {
+        let Some(src) = read_cstr(source) else {
+            return ffi_err("Missing source");
+        };
+        let res = if torrent::is_magnet_uri(&src) {
+            torrent::parse_magnet_uri(&src)
+        } else {
+            torrent::parse_torrent_file(std::path::Path::new(&src))
+        };
+        match res {
+            Ok(meta) => to_json_cstr(FfiResponse::ok(meta)),
+            Err(e) => ffi_err(e),
+        }
+    }) {
+        Ok(ptr) => ptr,
+        Err(_) => ffi_err("Internal panic parsing torrent"),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn lh_enqueue_torrent(handle: *mut EngineHandle, request_json: *const c_char) -> *mut c_char {
+    with_handle(handle, |engine| {
+        let Some(raw) = (unsafe { read_cstr(request_json) }) else {
+            return ffi_err("Missing request_json");
+        };
+        let v: serde_json::Value = match serde_json::from_str(&raw) {
+            Ok(x) => x,
+            Err(e) => return ffi_err(format!("Invalid request_json: {}", e)),
+        };
+        let src = v.get("source").and_then(serde_json::Value::as_str).unwrap_or("");
+        let dest = v.get("destination_dir").and_then(serde_json::Value::as_str);
+        match engine.runtime.block_on(engine.manager.enqueue_torrent(src, dest)) {
+            Ok(item) => to_json_cstr(FfiResponse::ok(item)),
+            Err(e) => ffi_err(e),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn lh_probe_media(url: *const c_char) -> *mut c_char {
+    match catch_unwind(|| unsafe {
+        let Some(u) = read_cstr(url) else {
+            return ffi_err("Missing url");
+        };
+        match media::probe_media(&u) {
+            Ok(info) => to_json_cstr(FfiResponse::ok(info)),
+            Err(e) => ffi_err(e),
+        }
+    }) {
+        Ok(ptr) => ptr,
+        Err(_) => ffi_err("Internal panic probing media"),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn lh_enqueue_media(handle: *mut EngineHandle, request_json: *const c_char) -> *mut c_char {
+    with_handle(handle, |engine| {
+        let Some(raw) = (unsafe { read_cstr(request_json) }) else {
+            return ffi_err("Missing request_json");
+        };
+        let v: serde_json::Value = match serde_json::from_str(&raw) {
+            Ok(x) => x,
+            Err(e) => return ffi_err(format!("Invalid request_json: {}", e)),
+        };
+        let url = v.get("url").and_then(serde_json::Value::as_str).unwrap_or("");
+        let title = v.get("title").and_then(serde_json::Value::as_str);
+        let fmt = v.get("format_id").and_then(serde_json::Value::as_str);
+        let audio = v.get("audio_only").and_then(serde_json::Value::as_bool).unwrap_or(false);
+        let dest = v.get("destination_dir").and_then(serde_json::Value::as_str);
+        match engine.runtime.block_on(engine.manager.enqueue_media(url, title, fmt, audio, dest)) {
+            Ok(item) => to_json_cstr(FfiResponse::ok(item)),
+            Err(e) => ffi_err(e),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn lh_tool_status() -> *mut c_char {
+    to_json_cstr(FfiResponse::ok(serde_json::json!({
+        "aria2c": torrent::find_aria2c().is_some(),
+        "ytdlp": media::find_ytdlp().is_some(),
+    })))
 }

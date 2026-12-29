@@ -287,6 +287,35 @@ pub fn tool_definitions() -> Value {
                     },
                     "required": ["id"]
                 }
+            },
+            {
+                "name": "fetch_huggingface_model",
+                "description": "List or download AI model files (GGUF, Safetensors) from Hugging Face with automatic LFS SHA-256 verification and optional mirror/token support.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "repo": { "type": "string", "description": "Repo ID like Qwen/Qwen3-8B or full huggingface.co URL." },
+                        "mirror": { "type": "string" },
+                        "token": { "type": "string" },
+                        "filter": { "type": "string", "description": "Optional filename substring like Q4_K_M." },
+                        "dry_run": { "type": "boolean", "default": true },
+                        "destination_dir": { "type": "string" }
+                    },
+                    "required": ["repo"]
+                }
+            },
+            {
+                "name": "download_torrent",
+                "description": "Parse and download a .torrent file path or magnet:? URI using LinkHarbor's torrent parser and aria2c.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "source": { "type": "string", "description": "magnet:? URI or local .torrent file path." },
+                        "destination_dir": { "type": "string" },
+                        "dry_run": { "type": "boolean", "default": false }
+                    },
+                    "required": ["source"]
+                }
             }
         ]
     })
@@ -664,6 +693,91 @@ pub async fn execute_tool(
                 "expected_sha256": expected,
                 "sha256_verified": verified,
             }))
+        }
+        "fetch_huggingface_model" => {
+            let repo = args
+                .get("repo")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing required 'repo'".to_string())?;
+            let mirror = args.get("mirror").and_then(Value::as_str);
+            let token = args.get("token").and_then(Value::as_str);
+            let filter = args.get("filter").and_then(Value::as_str).map(|s| s.to_ascii_lowercase());
+            let dry_run = args.get("dry_run").and_then(Value::as_bool).unwrap_or(true);
+            let client = manager.client().await;
+            let info = crate::huggingface::list_model_files(&client, repo, mirror, token, &cfg.user_agent).await?;
+            let matched: Vec<_> = info
+                .files
+                .into_iter()
+                .filter(|f| filter.as_ref().map(|q| f.filename.to_ascii_lowercase().contains(q)).unwrap_or(true))
+                .collect();
+            if dry_run {
+                return Ok(json!({
+                    "dry_run": true,
+                    "repo_id": info.repo_id,
+                    "revision": info.revision,
+                    "host": info.host,
+                    "files": matched,
+                }));
+            }
+            let dest_opt = match args.get("destination_dir").and_then(Value::as_str) {
+                Some(d) => Some(validate_safe_destination(d, &cfg.default_download_dir)?),
+                None => None,
+            };
+            let mut headers = std::collections::HashMap::new();
+            if let Some(tok) = token.map(str::trim).filter(|s| !s.is_empty()) {
+                headers.insert("Authorization".to_string(), format!("Bearer {}", tok));
+            }
+            let inputs = matched
+                .iter()
+                .map(|f| EnqueueItemInput {
+                    url: f.download_url.clone(),
+                    filename: Some(f.filename.clone()),
+                    source_page: Some(format!("{}/{}", info.host, info.repo_id)),
+                    category: Some(crate::models::FileCategory::Code),
+                    expected_size: if f.size_bytes > 0 { Some(f.size_bytes) } else { None },
+                    content_type: None,
+                    password_hints: Vec::new(),
+                    cookies: None,
+                    referer: None,
+                    custom_headers: if headers.is_empty() { None } else { Some(headers.clone()) },
+                    expected_sha256: f.sha256.clone(),
+                    source_label: Some("AI".to_string()),
+                })
+                .collect();
+            let created = manager
+                .enqueue(EnqueueRequest {
+                    items: inputs,
+                    destination_dir: dest_opt,
+                    start_paused: false,
+                    auto_categorize: Some(false),
+                })
+                .await?;
+            Ok(json!({
+                "repo_id": info.repo_id,
+                "enqueued_count": created.len(),
+                "items": created,
+            }))
+        }
+        "download_torrent" => {
+            let source = args
+                .get("source")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing required 'source'".to_string())?;
+            let dry_run = args.get("dry_run").and_then(Value::as_bool).unwrap_or(false);
+            if dry_run {
+                let meta = if crate::torrent::is_magnet_uri(source) {
+                    crate::torrent::parse_magnet_uri(source)?
+                } else {
+                    crate::torrent::parse_torrent_file(Path::new(source))?
+                };
+                return serde_json::to_value(meta).map_err(|e| e.to_string());
+            }
+            let dest_opt = match args.get("destination_dir").and_then(Value::as_str) {
+                Some(d) => Some(validate_safe_destination(d, &cfg.default_download_dir)?),
+                None => None,
+            };
+            let item = manager.enqueue_torrent(source, dest_opt.as_deref()).await?;
+            serde_json::to_value(item).map_err(|e| e.to_string())
         }
         other => Err(format!("Unknown MCP tool '{}'", other)),
     }

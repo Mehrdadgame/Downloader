@@ -13,7 +13,7 @@
         <img src="icon.png" alt="LinkHarbor" class="brand-icon" />
         <div class="brand-meta">
           <div class="brand-name">LinkHarbor</div>
-          <div class="brand-sub">v1.2.3 • Windows MCP</div>
+          <div class="brand-sub">v1.3.0 • Windows MCP</div>
         </div>
       </div>
 
@@ -97,6 +97,7 @@
         </div>
         <div class="topbar-actions">
           <button class="btn-ai" id="btn-ai-wizard" title="AI Harness Connect Wizard">✦ <span data-i18n="aiReady">AI Ready</span></button>
+          <button class="btn-secondary" id="btn-open-tools" title="Hugging Face, Torrent / Magnet, Video (yt-dlp)">⚡ <span data-i18n="smartSources">Sources</span></button>
           <button class="btn-primary" id="btn-open-scan">+ <span data-i18n="scanPage">Scan Page</span></button>
           <button class="btn-icon" id="btn-resume-all" title="Resume All">▶</button>
           <button class="btn-icon" id="btn-pause-all" title="Pause All">❚❚</button>
@@ -179,7 +180,7 @@
           </div>
         </label>
         <label><span data-i18n="maxConcurrent">Max Concurrent (1–10)</span><input id="cfg-concurrent" type="number" min="1" max="10" /></label>
-        <label><span data-i18n="segmentsPerFile">Connections / File (1–16)</span><input id="cfg-segments" type="number" min="1" max="16" /></label>
+        <label><span data-i18n="segmentsPerFile">Connections / File (1–32)</span><input id="cfg-segments" type="number" min="1" max="32" /></label>
         <label><span data-i18n="speedLimit">Speed Limit (KB/s, 0 = ∞)</span><input id="cfg-speed" type="number" min="0" /></label>
         <label><span data-i18n="proxyUrl">Proxy (HTTP / SOCKS5)</span><input id="cfg-proxy" type="text" placeholder="socks5://127.0.0.1:1080" dir="ltr" /></label>
         <label><span data-i18n="language">Language</span>
@@ -229,6 +230,58 @@
       <div class="modal-foot">
         <span class="muted">LinkHarbor Windows (Tauri v2 + WebView2)</span>
         <button class="btn-primary" id="btn-save-settings" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart Sources Modal (Hugging Face, Torrent/Magnet, Video/Audio) -->
+  <div class="modal-backdrop hidden" id="modal-tools">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div>
+          <h2 data-i18n="smartSources">Smart Sources</h2>
+          <p class="muted">Hugging Face AI models (SHA-256), BitTorrent / Magnet, and Video / Audio (yt-dlp).</p>
+        </div>
+        <button class="btn-icon" data-close="modal-tools">✕</button>
+      </div>
+      <div class="chip-bar" id="tools-tabs">
+        <button class="chip on" data-tool-tab="hf">Hugging Face</button>
+        <button class="chip" data-tool-tab="torrent">Torrent / Magnet</button>
+        <button class="chip" data-tool-tab="media">Video / Audio</button>
+      </div>
+      <div id="pane-hf">
+        <div class="scan-row">
+          <input id="hf-repo" type="text" placeholder="Qwen/Qwen3-8B or https://huggingface.co/..." dir="ltr" />
+          <button class="btn-primary" id="btn-hf-fetch">Fetch Files</button>
+        </div>
+        <div class="scan-row" style="margin-top:8px">
+          <input id="hf-mirror" type="text" placeholder="Optional mirror (https://hf-mirror.com)" dir="ltr" />
+          <input id="hf-token" type="text" placeholder="Optional HF token (gated models)" dir="ltr" />
+        </div>
+        <div id="hf-results" class="scan-results" style="margin-top:8px"></div>
+        <div class="modal-foot"><span class="muted" id="hf-summary"></span><button class="btn-primary" id="btn-hf-dl">Download Selected</button></div>
+      </div>
+      <div id="pane-torrent" class="hidden">
+        <div class="scan-note hidden" id="aria2-note">Parsing works natively in Rust. To download torrents/magnets on Windows, install aria2c: <code>winget install aria2.aria2</code></div>
+        <div class="scan-row" style="margin-top:8px">
+          <input id="tor-input" type="text" placeholder="magnet:?xt=urn:btih:... or path to .torrent" dir="ltr" />
+          <button class="btn-secondary" id="btn-tor-pick">Browse .torrent</button>
+          <button class="btn-primary" id="btn-tor-inspect">Inspect</button>
+        </div>
+        <div id="tor-results" class="scan-results" style="margin-top:8px"></div>
+        <div class="modal-foot"><span class="muted" id="tor-summary"></span><button class="btn-primary" id="btn-tor-start">Start Torrent Download</button></div>
+      </div>
+      <div id="pane-media" class="hidden">
+        <div class="scan-note hidden" id="ytdlp-note">Video/audio downloads use yt-dlp (+ ffmpeg): <code>winget install yt-dlp.yt-dlp</code></div>
+        <div class="scan-row" style="margin-top:8px">
+          <input id="media-url" type="text" placeholder="https://www.youtube.com/watch?v=..." dir="ltr" />
+          <button class="btn-primary" id="btn-media-probe">Fetch Formats</button>
+        </div>
+        <div class="scan-opts" style="margin-top:8px">
+          <label><input type="checkbox" id="media-audio" /> Extract audio only (MP3)</label>
+          <select id="media-format" style="max-width:260px"></select>
+        </div>
+        <div class="modal-foot"><span class="muted" id="media-title"></span><button class="btn-primary" id="btn-media-dl">Download Media</button></div>
       </div>
     </div>
   </div>

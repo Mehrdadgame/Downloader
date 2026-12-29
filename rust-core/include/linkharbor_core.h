@@ -76,6 +76,24 @@ char *lh_shutdown(EngineHandle *handle);
 /// Check whether a string looks like an HTTP(S) URL suitable for clipboard suggestions.
 bool lh_is_http_url(const char *candidate);
 
+/// List files in a Hugging Face model repository (`{ "repo", "mirror?", "token?" }`).
+char *lh_hf_list_files(EngineHandle *handle, const char *request_json);
+
+/// Parse a `.torrent` file path or `magnet:?` URI natively in Rust.
+char *lh_parse_torrent(const char *source);
+
+/// Enqueue a `.torrent` file path or `magnet:?` URI using detected `aria2c`.
+char *lh_enqueue_torrent(EngineHandle *handle, const char *request_json);
+
+/// Probe a video/audio URL using `yt-dlp` to list available qualities.
+char *lh_probe_media(const char *url);
+
+/// Enqueue a video/audio download via `yt-dlp` (`{ "url", "title?", "format_id?", "audio_only?", "destination_dir?" }`).
+char *lh_enqueue_media(EngineHandle *handle, const char *request_json);
+
+/// Check availability of optional local engines (`aria2c`, `ytdlp`).
+char *lh_tool_status(void);
+
 #ifdef __cplusplus
 }
 #endif

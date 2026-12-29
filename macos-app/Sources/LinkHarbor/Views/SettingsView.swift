@@ -195,7 +195,7 @@ public struct SettingsView: View {
                             }
                         }
                     ),
-                    in: 1...16
+                    in: 1...32
                 )
 
                 Stepper(

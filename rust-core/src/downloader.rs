@@ -317,6 +317,8 @@ impl DownloadManager {
                     custom_headers: input.custom_headers.clone(),
                     expected_sha256: input.expected_sha256.clone(),
                     source_label: input.source_label.clone(),
+                    etag: None,
+                    last_modified: None,
                     created_at: Utc::now(),
                     completed_at: None,
                 };
@@ -698,6 +700,285 @@ impl DownloadManager {
         }
     }
 
+    /// Enqueue a `.torrent` file path or `magnet:?` URI using detected `aria2c`, tracking live progress in the queue.
+    pub async fn enqueue_torrent(
+        self: &Arc<Self>,
+        source: &str,
+        destination_dir: Option<&str>,
+    ) -> Result<DownloadItem, String> {
+        let trimmed = source.trim();
+        let meta = if crate::torrent::is_magnet_uri(trimmed) {
+            crate::torrent::parse_magnet_uri(trimmed)?
+        } else {
+            crate::torrent::parse_torrent_file(Path::new(trimmed))?
+        };
+        let mut cmd = crate::torrent::run_aria2c_command(
+            trimmed,
+            &{
+                let cfg = self.config().await;
+                let base = destination_dir
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| PathBuf::from(&cfg.default_download_dir));
+                let _ = std::fs::create_dir_all(&base);
+                base
+            },
+        )?;
+        let cfg = self.config().await;
+        let dest_root = destination_dir
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(&cfg.default_download_dir));
+        let _ = std::fs::create_dir_all(&dest_root);
+
+        let item = DownloadItem {
+            id: Uuid::new_v4().to_string(),
+            url: trimmed.to_string(),
+            final_url: None,
+            source_page: None,
+            filename: crate::utils::sanitize_filename(&meta.name),
+            save_path: dest_root.join(crate::utils::sanitize_filename(&meta.name)).to_string_lossy().to_string(),
+            part_path: dest_root.to_string_lossy().to_string(),
+            category: FileCategory::Other,
+            content_type: Some("application/x-bittorrent".to_string()),
+            status: DownloadStatus::Downloading,
+            total_bytes: if meta.total_bytes > 0 { Some(meta.total_bytes) } else { None },
+            downloaded_bytes: 0,
+            speed_bps: 0.0,
+            eta_seconds: None,
+            accepts_ranges: false,
+            segments: Vec::new(),
+            error_message: None,
+            retries: 0,
+            sha256: meta.info_hash.clone(),
+            password_hints: Vec::new(),
+            extracted_path: None,
+            cookies: None,
+            referer: None,
+            custom_headers: None,
+            expected_sha256: None,
+            source_label: Some("Torrent".to_string()),
+            etag: None,
+            last_modified: None,
+            created_at: Utc::now(),
+            completed_at: None,
+        };
+        let id = item.id.clone();
+        let total = meta.total_bytes;
+        {
+            let mut guard = self.inner.write().await;
+            guard.items.insert(0, item.clone());
+        }
+        self.dirty.store(true, Ordering::Release);
+
+        let mgr = Arc::clone(self);
+        let id_bg = id.clone();
+        std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader};
+            use std::process::Stdio;
+            cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+            let mut child = match cmd.spawn() {
+                Ok(c) => c,
+                Err(e) => {
+                    let rt_inner = Arc::clone(&mgr.inner);
+                    let d = Arc::clone(&mgr.dirty);
+                    let _ = tokio::runtime::Builder::new_current_thread().enable_all().build().map(|rt| {
+                        rt.block_on(async {
+                            let mut g = rt_inner.write().await;
+                            if let Some(i) = g.items.iter_mut().find(|x| x.id == id_bg) {
+                                i.status = DownloadStatus::Failed;
+                                i.error_message = Some(format!("Failed spawning aria2c: {}", e));
+                            }
+                            d.store(true, Ordering::Release);
+                        });
+                    });
+                    return;
+                }
+            };
+            let rt_opt = tokio::runtime::Builder::new_current_thread().enable_all().build().ok();
+            if let Some(stdout) = child.stdout.take() {
+                for line in BufReader::new(stdout).lines().flatten() {
+                    if let Some((pct, speed)) = crate::torrent::parse_aria2c_progress(&line) {
+                        if let Some(ref rt) = rt_opt {
+                            rt.block_on(async {
+                                let mut g = mgr.inner.write().await;
+                                if let Some(i) = g.items.iter_mut().find(|x| x.id == id_bg) {
+                                    i.speed_bps = speed;
+                                    if total > 0 {
+                                        i.downloaded_bytes = ((pct / 100.0) * total as f64) as u64;
+                                    } else {
+                                        i.total_bytes = Some(100);
+                                        i.downloaded_bytes = pct as u64;
+                                    }
+                                }
+                                mgr.dirty.store(true, Ordering::Release);
+                            });
+                        }
+                    }
+                }
+            }
+            let status = child.wait();
+            if let Some(ref rt) = rt_opt {
+                rt.block_on(async {
+                    let mut g = mgr.inner.write().await;
+                    if let Some(i) = g.items.iter_mut().find(|x| x.id == id_bg) {
+                        i.speed_bps = 0.0;
+                        match status {
+                            Ok(s) if s.success() => {
+                                i.status = DownloadStatus::Completed;
+                                i.completed_at = Some(Utc::now());
+                                if let Some(t) = i.total_bytes {
+                                    i.downloaded_bytes = t;
+                                }
+                            }
+                            Ok(s) => {
+                                i.status = DownloadStatus::Failed;
+                                i.error_message = Some(format!("aria2c exited with status {}", s));
+                            }
+                            Err(e) => {
+                                i.status = DownloadStatus::Failed;
+                                i.error_message = Some(e.to_string());
+                            }
+                        }
+                    }
+                    mgr.dirty.store(true, Ordering::Release);
+                });
+            }
+        });
+        Ok(item)
+    }
+
+    /// Enqueue a video/audio download via `yt-dlp` (with optional format ID or MP3 extraction).
+    pub async fn enqueue_media(
+        self: &Arc<Self>,
+        url: &str,
+        title: Option<&str>,
+        format_id: Option<&str>,
+        audio_only: bool,
+        destination_dir: Option<&str>,
+    ) -> Result<DownloadItem, String> {
+        let cfg = self.config().await;
+        let sub = if audio_only { "Audio" } else { "Videos" };
+        let base = destination_dir
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(&cfg.default_download_dir));
+        let dest_root = if cfg.auto_categorize_folders { base.join(sub) } else { base };
+        let _ = std::fs::create_dir_all(&dest_root);
+        let mut cmd = crate::media::build_ytdlp_download_cmd(url, &dest_root, format_id, audio_only)?;
+        let display_name = crate::utils::sanitize_filename(
+            title
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(if audio_only { "media.mp3" } else { "video.mp4" }),
+        );
+        let item = DownloadItem {
+            id: Uuid::new_v4().to_string(),
+            url: url.trim().to_string(),
+            final_url: None,
+            source_page: Some(url.trim().to_string()),
+            filename: display_name.clone(),
+            save_path: dest_root.join(&display_name).to_string_lossy().to_string(),
+            part_path: dest_root.to_string_lossy().to_string(),
+            category: if audio_only { FileCategory::Audio } else { FileCategory::Videos },
+            content_type: Some(if audio_only { "audio/mpeg" } else { "video/mp4" }.to_string()),
+            status: DownloadStatus::Downloading,
+            total_bytes: Some(100),
+            downloaded_bytes: 0,
+            speed_bps: 0.0,
+            eta_seconds: None,
+            accepts_ranges: false,
+            segments: Vec::new(),
+            error_message: None,
+            retries: 0,
+            sha256: None,
+            password_hints: Vec::new(),
+            extracted_path: None,
+            cookies: None,
+            referer: None,
+            custom_headers: None,
+            expected_sha256: None,
+            source_label: Some("Media".to_string()),
+            etag: None,
+            last_modified: None,
+            created_at: Utc::now(),
+            completed_at: None,
+        };
+        let id_bg = item.id.clone();
+        {
+            let mut guard = self.inner.write().await;
+            guard.items.insert(0, item.clone());
+        }
+        self.dirty.store(true, Ordering::Release);
+
+        let mgr = Arc::clone(self);
+        std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader};
+            use std::process::Stdio;
+            cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+            let rt_opt = tokio::runtime::Builder::new_current_thread().enable_all().build().ok();
+            let mut child = match cmd.spawn() {
+                Ok(c) => c,
+                Err(e) => {
+                    if let Some(ref rt) = rt_opt {
+                        rt.block_on(async {
+                            let mut g = mgr.inner.write().await;
+                            if let Some(i) = g.items.iter_mut().find(|x| x.id == id_bg) {
+                                i.status = DownloadStatus::Failed;
+                                i.error_message = Some(format!("Failed spawning yt-dlp: {}", e));
+                            }
+                            mgr.dirty.store(true, Ordering::Release);
+                        });
+                    }
+                    return;
+                }
+            };
+            if let Some(stdout) = child.stdout.take() {
+                for line in BufReader::new(stdout).lines().flatten() {
+                    if let Some(pct) = crate::media::parse_ytdlp_progress(&line) {
+                        if let Some(ref rt) = rt_opt {
+                            rt.block_on(async {
+                                let mut g = mgr.inner.write().await;
+                                if let Some(i) = g.items.iter_mut().find(|x| x.id == id_bg) {
+                                    i.total_bytes = Some(100);
+                                    i.downloaded_bytes = pct.clamp(0.0, 100.0) as u64;
+                                }
+                                mgr.dirty.store(true, Ordering::Release);
+                            });
+                        }
+                    }
+                }
+            }
+            let status = child.wait();
+            if let Some(ref rt) = rt_opt {
+                rt.block_on(async {
+                    let mut g = mgr.inner.write().await;
+                    if let Some(i) = g.items.iter_mut().find(|x| x.id == id_bg) {
+                        match status {
+                            Ok(s) if s.success() => {
+                                i.status = DownloadStatus::Completed;
+                                i.downloaded_bytes = i.total_bytes.unwrap_or(100);
+                                i.completed_at = Some(Utc::now());
+                            }
+                            Ok(s) => {
+                                i.status = DownloadStatus::Failed;
+                                i.error_message = Some(format!("yt-dlp exited with status {}", s));
+                            }
+                            Err(e) => {
+                                i.status = DownloadStatus::Failed;
+                                i.error_message = Some(e.to_string());
+                            }
+                        }
+                    }
+                    mgr.dirty.store(true, Ordering::Release);
+                });
+            }
+        });
+        Ok(item)
+    }
+
     pub async fn shutdown(&self) {
         self.shutting_down.store(true, Ordering::Release);
         let controls: Vec<watch::Sender<ControlSignal>> = {
@@ -945,44 +1226,49 @@ impl DownloadManager {
                 .map_err(|e| AttemptError::Fatal(format!("Cannot access destination folder: {}", e)))?;
         }
 
-        // Skip redundant HEAD/Range probe when resuming a file whose server metadata is already known.
+        // Crash-safe resume: probe whenever resuming a file that lacks ETag/Last-Modified metadata,
+        // or re-verify if partial bytes exist so changed server files never silently corrupt.
         let part_exists = part_path.exists();
-        let can_skip_probe = part_exists
-            && item.downloaded_bytes > 0
-            && item.accepts_ranges
-            && item.total_bytes.is_some()
-            && item.final_url.is_some();
-
         let client = self.client().await;
-        let (effective_url, total_bytes, accepts_ranges, content_type, probed_filename) =
-            if can_skip_probe {
-                (
-                    target_url,
-                    item.total_bytes,
-                    true,
-                    item.content_type.clone(),
-                    None,
-                )
-            } else {
-                let probe = crate::prober::probe_url_with_headers(
-                    &client,
-                    &target_url,
-                    &config.user_agent,
-                    item.cookies.as_deref(),
-                    item.referer.as_deref(),
-                )
-                .await;
-                if let Some(sig) = check_stop(rx) {
-                    return Err(AttemptError::Stopped(sig));
-                }
-                (
-                    probe.final_url.clone().unwrap_or(target_url),
-                    probe.total_bytes.or(item.total_bytes),
-                    probe.accepts_ranges,
-                    probe.content_type.clone().or(item.content_type.clone()),
-                    probe.filename,
-                )
-            };
+        let probe = crate::prober::probe_url_with_headers(
+            &client,
+            &target_url,
+            &config.user_agent,
+            item.cookies.as_deref(),
+            item.referer.as_deref(),
+        )
+        .await;
+        if let Some(sig) = check_stop(rx) {
+            return Err(AttemptError::Stopped(sig));
+        }
+
+        let etag_changed = match (item.etag.as_deref(), probe.etag.as_deref()) {
+            (Some(old), Some(new)) if !old.is_empty() && !new.is_empty() => old != new,
+            _ => false,
+        };
+        let lm_changed = match (item.last_modified.as_deref(), probe.last_modified.as_deref()) {
+            (Some(old), Some(new)) if !old.is_empty() && !new.is_empty() => old != new,
+            _ => false,
+        };
+        let size_changed = match (item.total_bytes, probe.total_bytes) {
+            (Some(old), Some(new)) if old > 0 && new > 0 => old != new,
+            _ => false,
+        };
+        let remote_changed = part_exists && item.downloaded_bytes > 0 && (etag_changed || lm_changed || size_changed);
+        if remote_changed {
+            let _ = fs::remove_file(&part_path).await;
+        }
+
+        let part_exists = part_path.exists() && !remote_changed;
+        let (effective_url, total_bytes, accepts_ranges, content_type, probed_filename, fresh_etag, fresh_lm) = (
+            probe.final_url.clone().unwrap_or(target_url),
+            probe.total_bytes.or(if remote_changed { None } else { item.total_bytes }),
+            probe.accepts_ranges,
+            probe.content_type.clone().or(item.content_type.clone()),
+            probe.filename,
+            probe.etag.or(if remote_changed { None } else { item.etag.clone() }),
+            probe.last_modified.or(if remote_changed { None } else { item.last_modified.clone() }),
+        );
 
         // If the probe returned a richer Content-Disposition filename and we haven't started writing yet,
         // upgrade the filename & destination cleanly!
@@ -1082,6 +1368,8 @@ impl DownloadManager {
                 i.accepts_ranges = accepts_ranges;
                 i.segments = segments.clone();
                 i.downloaded_bytes = initial_downloaded;
+                i.etag = fresh_etag;
+                i.last_modified = fresh_lm;
                 i.status = DownloadStatus::Downloading;
             }
             guard.speed_meters.insert(id.to_string(), SpeedMeter::new(initial_downloaded));
@@ -1845,7 +2133,7 @@ async fn sync_all_segments(
 }
 
 fn recommended_segment_count(total_bytes: u64, user_max: usize) -> usize {
-    let max_c = user_max.clamp(1, 16);
+    let max_c = user_max.clamp(1, 32);
     if total_bytes < MIN_SEGMENTED_SIZE {
         return 1;
     }
@@ -1859,7 +2147,7 @@ fn recommended_segment_count(total_bytes: u64, user_max: usize) -> usize {
         return max_c.min(8);
     }
     if total_bytes < 256 * 1024 * 1024 {
-        return max_c.min(12);
+        return max_c.min(16);
     }
     max_c
 }

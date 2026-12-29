@@ -197,4 +197,127 @@ public final class RustBridge: @unchecked Sendable {
     public static func isHTTPURL(_ candidate: String) -> Bool {
         candidate.withCString { lh_is_http_url($0) }
     }
+
+    public func listHfModelFiles(repo: String, mirror: String?, token: String?) throws -> HfModelInfo {
+        var payload: [String: String] = ["repo": repo]
+        if let m = mirror, !m.isEmpty { payload["mirror"] = m }
+        if let t = token, !t.isEmpty { payload["token"] = t }
+        let json = String(data: try JSONSerialization.data(withJSONObject: payload), encoding: .utf8) ?? "{}"
+        return try withHandle { h in
+            json.withCString { lh_hf_list_files(h, $0) }
+        }
+    }
+
+    public static func parseTorrent(source: String) throws -> TorrentMetadata {
+        guard let rawPtr = source.withCString({ lh_parse_torrent($0) }) else {
+            throw RustEngineError.invalidJSON
+        }
+        defer { lh_string_free(rawPtr) }
+        let data = Data(String(cString: rawPtr).utf8)
+        let decoded = try JSONDecoder().decode(FfiResponse<TorrentMetadata>.self, from: data)
+        if decoded.ok, let val = decoded.data { return val }
+        throw RustEngineError.remote(decoded.error ?? "Could not parse torrent")
+    }
+
+    public func enqueueTorrent(source: String, destinationDir: String?) throws -> DownloadItem {
+        var payload: [String: String] = ["source": source]
+        if let d = destinationDir, !d.isEmpty { payload["destination_dir"] = d }
+        let json = String(data: try JSONSerialization.data(withJSONObject: payload), encoding: .utf8) ?? "{}"
+        return try withHandle { h in
+            json.withCString { lh_enqueue_torrent(h, $0) }
+        }
+    }
+
+    public static func probeMedia(url: String) throws -> MediaProbeResult {
+        guard let rawPtr = url.withCString({ lh_probe_media($0) }) else {
+            throw RustEngineError.invalidJSON
+        }
+        defer { lh_string_free(rawPtr) }
+        let data = Data(String(cString: rawPtr).utf8)
+        let decoded = try JSONDecoder().decode(FfiResponse<MediaProbeResult>.self, from: data)
+        if decoded.ok, let val = decoded.data { return val }
+        throw RustEngineError.remote(decoded.error ?? "Could not probe video URL")
+    }
+
+    public func enqueueMedia(url: String, title: String?, formatID: String?, audioOnly: Bool, destinationDir: String?) throws -> DownloadItem {
+        var payload: [String: Any] = ["url": url, "audio_only": audioOnly]
+        if let t = title, !t.isEmpty { payload["title"] = t }
+        if let f = formatID, !f.isEmpty { payload["format_id"] = f }
+        if let d = destinationDir, !d.isEmpty { payload["destination_dir"] = d }
+        let json = String(data: try JSONSerialization.data(withJSONObject: payload), encoding: .utf8) ?? "{}"
+        return try withHandle { h in
+            json.withCString { lh_enqueue_media(h, $0) }
+        }
+    }
+
+    public static func toolStatus() -> OptionalToolStatus {
+        guard let rawPtr = lh_tool_status() else {
+            return OptionalToolStatus(aria2c: false, ytdlp: false)
+        }
+        defer { lh_string_free(rawPtr) }
+        let data = Data(String(cString: rawPtr).utf8)
+        return (try? JSONDecoder().decode(FfiResponse<OptionalToolStatus>.self, from: data))?.data
+            ?? OptionalToolStatus(aria2c: false, ytdlp: false)
+    }
+}
+
+public struct OptionalToolStatus: Codable, Sendable {
+    public let aria2c: Bool
+    public let ytdlp: Bool
+}
+
+public struct HfModelFile: Codable, Identifiable, Sendable {
+    public var id: String { path }
+    public let path: String
+    public let filename: String
+    public let size_bytes: UInt64
+    public let sha256: String?
+    public let download_url: String
+    public let is_gguf: Bool
+    public let is_safetensors: Bool
+    public let quant_label: String?
+}
+
+public struct HfModelInfo: Codable, Sendable {
+    public let repo_id: String
+    public let revision: String
+    public let host: String
+    public let files: [HfModelFile]
+}
+
+public struct TorrentFileEntry: Codable, Identifiable, Sendable {
+    public var id: String { path }
+    public let path: String
+    public let size_bytes: UInt64
+}
+
+public struct TorrentMetadata: Codable, Sendable {
+    public let name: String
+    public let info_hash: String?
+    public let total_bytes: UInt64
+    public let trackers: [String]
+    public let files: [TorrentFileEntry]
+    public let is_magnet: Bool
+    public let aria2c_available: Bool
+    public let aria2c_path: String?
+}
+
+public struct MediaFormat: Codable, Identifiable, Sendable {
+    public var id: String { format_id }
+    public let format_id: String
+    public let ext: String
+    public let resolution: String
+    public let filesize_bytes: UInt64?
+    public let has_video: Bool
+    public let has_audio: Bool
+}
+
+public struct MediaProbeResult: Codable, Sendable {
+    public let url: String
+    public let title: String
+    public let duration_secs: UInt64?
+    public let thumbnail: String?
+    public let formats: [MediaFormat]
+    public let ytdlp_available: Bool
+    public let ytdlp_path: String?
 }

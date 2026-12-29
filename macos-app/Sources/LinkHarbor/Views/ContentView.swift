@@ -72,6 +72,9 @@ public struct ContentView: View {
         .sheet(isPresented: $state.showAIOnboardingSheet) {
             AIOnboardingView(state: state)
         }
+        .sheet(isPresented: $state.showToolsSheet) {
+            SmartToolsView(state: state)
+        }
         .sheet(item: $state.refreshLinkTarget) { target in
             refreshLinkSheet(target)
         }
@@ -117,6 +120,14 @@ public struct ContentView: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            Button {
+                state.showToolsSheet = true
+            } label: {
+                Image(systemName: "wand.and.stars")
+            }
+            .buttonStyle(.bordered)
+            .help("Hugging Face, Torrent / Magnet, Video (yt-dlp)")
 
             Button {
                 state.openScanner()

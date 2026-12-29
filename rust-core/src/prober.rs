@@ -2,8 +2,8 @@ use crate::models::ProbeInfo;
 use crate::utils::{filename_from_url, parse_content_disposition};
 use futures_util::stream::{self, StreamExt};
 use reqwest::header::{
-    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE,
-    USER_AGENT,
+    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG,
+    LAST_MODIFIED, RANGE, USER_AGENT,
 };
 use reqwest::Client;
 use std::time::Duration;
@@ -40,6 +40,8 @@ pub async fn probe_url_with_headers(
             let ar = header_str(&resp, ACCEPT_RANGES)
                 .map(|v| v.to_ascii_lowercase().contains("bytes"))
                 .unwrap_or(false);
+            let etag = header_str(&resp, ETAG);
+            let last_modified = header_str(&resp, LAST_MODIFIED);
             let len = header_str(&resp, CONTENT_LENGTH)
                 .and_then(|v| v.parse::<u64>().ok())
                 .or_else(|| resp.content_length());
@@ -60,6 +62,8 @@ pub async fn probe_url_with_headers(
                     status_code: Some(status.as_u16()),
                     reachable: true,
                     error: None,
+                    etag,
+                    last_modified,
                 };
             }
             if let Some(range_info) = try_range_probe(client, &final_url, user_agent, timeout, cookies, referer).await {
@@ -73,6 +77,8 @@ pub async fn probe_url_with_headers(
                     status_code: range_info.status_code.or(Some(status.as_u16())),
                     reachable: true,
                     error: None,
+                    etag: range_info.etag.or(etag),
+                    last_modified: range_info.last_modified.or(last_modified),
                 };
             }
             return ProbeInfo {
@@ -85,6 +91,8 @@ pub async fn probe_url_with_headers(
                 status_code: Some(status.as_u16()),
                 reachable: true,
                 error: None,
+                etag,
+                last_modified,
             };
         }
     }
@@ -104,6 +112,8 @@ pub async fn probe_url_with_headers(
         status_code: None,
         reachable: false,
         error: Some("Could not probe URL (HEAD/Range failed)".to_string()),
+        etag: None,
+        last_modified: None,
     }
 }
 
@@ -139,12 +149,16 @@ async fn try_range_probe(
             status_code: Some(status.as_u16()),
             reachable: false,
             error: Some(format!("HTTP {}", status)),
+            etag: None,
+            last_modified: None,
         });
     }
     let final_url = resp.url().to_string();
     let ct = header_str(&resp, CONTENT_TYPE);
     let cd = header_str(&resp, CONTENT_DISPOSITION);
     let cr = header_str(&resp, CONTENT_RANGE);
+    let etag = header_str(&resp, ETAG);
+    let last_modified = header_str(&resp, LAST_MODIFIED);
     let accepts_ranges = status == reqwest::StatusCode::PARTIAL_CONTENT
         || header_str(&resp, ACCEPT_RANGES)
             .map(|v| v.to_ascii_lowercase().contains("bytes"))
@@ -176,6 +190,8 @@ async fn try_range_probe(
         status_code: Some(status.as_u16()),
         reachable: true,
         error: None,
+        etag,
+        last_modified,
     })
 }
 

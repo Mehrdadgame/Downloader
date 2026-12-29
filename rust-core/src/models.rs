@@ -85,6 +85,10 @@ pub struct DownloadItem {
     pub expected_sha256: Option<String>,
     #[serde(default)]
     pub source_label: Option<String>,
+    #[serde(default)]
+    pub etag: Option<String>,
+    #[serde(default)]
+    pub last_modified: Option<String>,
     pub created_at: DateTime<Utc>,
     pub completed_at: Option<DateTime<Utc>>,
 }
@@ -186,6 +190,10 @@ pub struct ProbeInfo {
     pub status_code: Option<u16>,
     pub reachable: bool,
     pub error: Option<String>,
+    #[serde(default)]
+    pub etag: Option<String>,
+    #[serde(default)]
+    pub last_modified: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -245,7 +253,7 @@ pub fn default_user_agent() -> String {
 impl EngineConfig {
     pub fn sanitize(&mut self) {
         self.max_concurrent_downloads = self.max_concurrent_downloads.clamp(1, 10);
-        self.segments_per_download = self.segments_per_download.clamp(1, 16);
+        self.segments_per_download = self.segments_per_download.clamp(1, 32);
         self.max_retries = self.max_retries.clamp(0, 10);
         if self.user_agent.trim().is_empty() {
             self.user_agent = default_user_agent();
