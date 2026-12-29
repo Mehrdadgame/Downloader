@@ -120,7 +120,7 @@ make test
 make app
 
 # Package DMG + ZIP + SHA-256 checksums
-bash scripts/make_release.sh 1.3.0
+bash scripts/make_release.sh 1.3.1
 ```
 
 > **Note:** New GitHub Releases are built and uploaded automatically via [.github/workflows/release.yml](.github/workflows/release.yml) whenever a tag matching `v*` (e.g. `v1.0.1`) is pushed.
