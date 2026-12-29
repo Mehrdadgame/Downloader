@@ -165,7 +165,7 @@ jobs:
 
             | Platform | Recommended Installer | Alternative | First Launch Note |
             | --- | --- | --- | --- |
-            | **macOS** (`Apple Silicon`, macOS 14+) | `LinkHarbor-v${{ needs.build-macos.outputs.version }}-arm64.dmg` | `LinkHarbor-v${{ needs.build-macos.outputs.version }}-arm64.zip` | Right-click **Open** (or `xattr -cr /Applications/LinkHarbor.app`). `unar` + `linkharbor-mcp` bundled. |
+            | **macOS** (`Apple Silicon`, macOS 14+) | `LinkHarbor-v${{ needs.build-macos.outputs.version }}-arm64.dmg` | `LinkHarbor-v${{ needs.build-macos.outputs.version }}-arm64.zip` | Unsigned build: open **System Settings → Privacy & Security → Open Anyway** once (or `xattr -cr /Applications/LinkHarbor.app`). `unar` + `linkharbor-mcp` bundled. |
             | **Windows** (`x64`, Tauri v2 + WebView2) | `LinkHarbor_${{ needs.build-macos.outputs.version }}_x64-setup.exe` | `LinkHarbor_${{ needs.build-macos.outputs.version }}_x64_en-US.msi` | Click **More info → Run anyway** if SmartScreen prompts. WebView2 installs automatically. `linkharbor-mcp.exe` bundled. |
 
             Check `SHA256SUMS.txt` to verify file integrity across both platforms.

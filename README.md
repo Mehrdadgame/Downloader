@@ -34,7 +34,7 @@ Every release bundles both **macOS** and **Windows** installers in one place: **
 
 ### macOS (Apple Silicon, macOS 14.0+)
 - Download `LinkHarbor-v*-arm64.dmg` (or `.zip`) and drag **LinkHarbor.app** into **Applications**.
-- **First launch (macOS Gatekeeper):** Right-click **Open** (or run `xattr -cr /Applications/LinkHarbor.app`).
+- **First launch (macOS 15+ Gatekeeper):** Because this release is free and not notarized with a paid Apple Developer ID yet, macOS removes the old `Right-Click → Open` bypass. Double-click once → click **Done** → open **System Settings → Privacy & Security** → scroll down and click **Open Anyway** (one-time only). Alternatively, run `xattr -cr /Applications/LinkHarbor.app`.
 - **No external dependencies:** `unar` (`LGPL-2.1`) and `linkharbor-mcp` are bundled inside the app.
 
 ### Windows (`x64`, Tauri v2 + WebView2)
